@@ -1,0 +1,30 @@
+{
+  "name": "db-coursework-store",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "jest --runInBand"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Haina-me/db-coursework-store.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Haina-me/db-coursework-store/issues"
+  },
+  "homepage": "https://github.com/Haina-me/db-coursework-store#readme",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "knex": "^3.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2"
+  }
+}
