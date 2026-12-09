@@ -70,6 +70,12 @@ create table orders (
         references payment_data(payment_data_id, customer_id) on delete restrict
 );
 
+create index idx_orders_status_order_date
+    on orders (status, order_date); 
+
+create index idx_orders_customer_id_order_date
+    on orders (customer_id, order_date desc);
+    
 create table order_product (
     order_id           integer not null references orders(order_id) on delete restrict,
     product_id         integer not null references product(product_id) on delete restrict,
@@ -77,3 +83,6 @@ create table order_product (
     price_at_purchase  numeric(12, 2) not null check (price_at_purchase > 0),
     primary key (order_id, product_id) -- один товар = один рядок
 );
+
+create index idx_order_product_product_id
+    on order_product (product_id);
