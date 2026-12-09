@@ -1,4 +1,4 @@
-drop table if exists order_product, orders, payment_data, address, product, customer cascade;
+drop table if exists order_product, orders, payment_data, address, product, cart_item, customer cascade;
 drop type if exists card_type_enum, shipping_method_enum, order_status_enum cascade;
 
 
@@ -86,3 +86,13 @@ create table order_product (
 
 create index idx_order_product_product_id
     on order_product (product_id);
+
+create table cart_item (
+    customer_id  integer not null references customer(customer_id) on delete cascade,
+    product_id   integer not null references product(product_id) on delete restrict,
+    quantity     integer not null check (quantity > 0),
+    added_at     timestamp not null default now(),
+    primary key (customer_id, product_id)
+);
+
+create index idx_cart_item_product_id on cart_item (product_id);
