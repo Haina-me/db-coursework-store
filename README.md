@@ -76,17 +76,21 @@ npm test
 db-coursework-store/
 ├── docs/
 │   ├── .gitkeep
-│   └── CONTRIBUTIONS.md
+│   ├── CONTRIBUTIONS.md
+│   ├── DiagramEr.png
+│   ├── queries.md
+│   └── schema.md
+│
 │
 ├── migrations/
+│   ├── .gitkeep
+│   ├── 001_initial_schema.sgl
+│   ├── 002_seed_data.sgl
 │   ├── 
 │   ├── 
 │   ├── 
 │   ├── 
-│   ├── 
-│   ├── 
-│   ├── 
-│   └── .gitkeep
+│   └── 
 │
 ├── src/
 │   ├── db/
@@ -110,8 +114,15 @@ db-coursework-store/
 │   └── index.js
 │
 ├── test/
+│   ├── helpers/
+│   │   ├── dbHelper.js
+│   │   └── test-db.sql
+│   │
 │   ├── integration/
-│   │   └── .gitkeep
+│   │   ├── _template.test.js
+│   │   ├── .gitkeep
+│   │   ├── constraints.test.js
+│   │   └── order-creation.test.js
 │   │ 
 │   └── unit/
 │       └── .gitkeep
