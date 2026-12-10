@@ -2,34 +2,34 @@ truncate cart_item, order_product, orders, payment_data, address, product, custo
 restart identity cascade;
 
 insert into customer (name, email, password_hash, phone, deleted_at) values
-('Олена Коваленко',  'olena@example.com',  '$2b$12$hash_olena',  '+380501111111', null),
-('Андрій Шевченко',  'andriy@example.com', '$2b$12$hash_andriy', '+380502222222', null),
-('Марія Бондаренко', 'maria@example.com',  '$2b$12$hash_maria',  '+380503333333', null),
+('Олена Коваленко',  'olena@example.com',  '$2b$12$hash_olena',  '+380501111111', default),
+('Андрій Шевченко',  'andriy@example.com', '$2b$12$hash_andriy', '+380502222222', default),
+('Марія Бондаренко', 'maria@example.com',  '$2b$12$hash_maria',  '+380503333333', default),
 ('Іван Мельник',     'ivan@example.com',   '$2b$12$hash_ivan',   '+380504444444', '2026-09-20 12:00:00');
 
 insert into address (customer_id, city, street, is_default, deleted_at) values
-(1, 'Київ',    'вул. Хрещатик, 1, кв. 10', true,  null),
-(1, 'Львів',   'вул. Городоцька, 25',      false, null),
-(1, 'Одеса',   'вул. Дерибасівська, 5',    false, '2026-08-15 10:00:00'),
-(2, 'Харків',  'просп. Науки, 14, кв. 3',  true,  null),
-(3, 'Дніпро',  'вул. Яворницького, 7',     true,  null),
-(4, 'Полтава', 'вул. Соборності, 2',       false, '2026-09-20 12:00:00');
+(1, 'Київ',    'вул. Хрещатик, 1, кв. 10', true,    default),
+(1, 'Львів',   'вул. Городоцька, 25',      default, default),
+(1, 'Одеса',   'вул. Дерибасівська, 5',    default, '2026-08-15 10:00:00'),
+(2, 'Харків',  'просп. Науки, 14, кв. 3',  true,    default),
+(3, 'Дніпро',  'вул. Яворницького, 7',     true,    default),
+(4, 'Полтава', 'вул. Соборності, 2',       default, '2026-09-20 12:00:00');
 
 insert into payment_data (customer_id, card_type, card_mask, expiration_date, is_default, deleted_at) values
-(1, 'Visa',       '**** **** **** 1111', '12/28', true,  null),
-(1, 'Mastercard', '**** **** **** 2222', '06/27', false, null),
-(1, 'Visa',       '**** **** **** 3333', '01/26', false, '2026-08-15 10:00:00'),
-(2, 'Mastercard', '**** **** **** 4444', '09/29', true,  null),
-(3, 'Visa',       '**** **** **** 5555', '03/30', true,  null),
-(4, 'Visa',       '**** **** **** 6666', '11/27', false, '2026-09-20 12:00:00');
+(1, 'Visa',       '**** **** **** 1111', '12/28', true,    default),
+(1, 'Mastercard', '**** **** **** 2222', '06/27', default, default),
+(1, 'Visa',       '**** **** **** 3333', '01/26', default, '2026-08-15 10:00:00'),
+(2, 'Mastercard', '**** **** **** 4444', '09/29', true,    default),
+(3, 'Visa',       '**** **** **** 5555', '03/30', true,    default),
+(4, 'Visa',       '**** **** **** 6666', '11/27', default, '2026-09-20 12:00:00');
 
 insert into product (name, description, price, stock_quantity, deleted_at) values
-('Ноутбук ProBook 15',    'Ноутбук 15.6", 16 ГБ RAM, SSD 512 ГБ', 32999.99, 10, null),
-('Мишка бездротова',      'Оптична мишка, USB-приймач',             499.50, 50, null),
-('Клавіатура механічна',  'RGB-підсвітка, перемикачі Red',         1299.00,  0, null),
-('Навушники Studio',      'Накладні, шумозаглушення',              2499.00, 25, null),
+('Ноутбук ProBook 15',    'Ноутбук 15.6", 16 ГБ RAM, SSD 512 ГБ', 32999.99, 10, default),
+('Мишка бездротова',      'Оптична мишка, USB-приймач',             499.50, 50, default),
+('Клавіатура механічна',  'RGB-підсвітка, перемикачі Red',         1299.00,  0, default),
+('Навушники Studio',      'Накладні, шумозаглушення',              2499.00, 25, default),
 ('Монітор 24" (старий)',  'Модель знято з виробництва',            3999.00,  3, '2026-09-25 09:00:00'),
-('Монітор 27" 4K',        'IPS, 144 Гц, USB-C',                   14999.00,  2, null);
+('Монітор 27" 4K',        'IPS, 144 Гц, USB-C',                   14999.00,  2, default);
 
 insert into orders (customer_id, shipping_address_id, payment_data_id, shipping_method, order_date, status) values
 (1, 1, 1, 'Нова Пошта', '2026-08-14 13:20:00', 'Delivered'),
