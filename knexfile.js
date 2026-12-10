@@ -26,7 +26,7 @@ module.exports = {
     ...baseConfig,
     connection: {
       ...baseConfig.connection,
-      database: process.env.TEST_DB_NAME || "store_db_test",
+      database: process.env.TEST_DB_NAME || "store_test",
     },
   },
 };
