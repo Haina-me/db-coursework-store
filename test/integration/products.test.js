@@ -8,15 +8,15 @@ const ProductService = require("../../src/services/productService");
 const repo = new ProductRepository(db);
 const service = new ProductService(repo);
 
-describe("Products - Create (транзакція та валідація)", () => {
-  beforeEach(async () => {
+beforeEach(async () => {
     await resetDatabase();
   });
 
-  afterAll(async () => {
+afterAll(async () => {
     await db.destroy();
   });
 
+describe("Products - Create (транзакція та валідація)", () => {
   it("додає один новий товар", async () => {
     const [created] = await service.createProducts({
       name: "  Кава в зернах  ",
@@ -57,13 +57,6 @@ describe("Products - Create (транзакція та валідація)", () 
 });
 
 describe("Products - Update (блокування FOR UPDATE та race conditions)", () => {
-  beforeEach(async () => {
-    await resetDatabase();
-  });
-
-  afterAll(async () => {
-    await db.destroy();
-  });
 
   it("оновлює ціну та поповнює/списує stock_quantity", async () => {
     const [created] = await service.createProducts({
