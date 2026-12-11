@@ -1,4 +1,5 @@
 //ProductService мозок модуля товарів. Перевіряє дані (наприклад, що ціна > 0), вибирає сценарій (наприклад, при видаленні товару вирішує, що робити: softDelete або hardDelete) і показуєі помилки
+// обирає сценарій та передає роботу в репозиторій
 "use strict";
 
 class ProductService {
@@ -43,7 +44,71 @@ class ProductService {
       this.validateItem(item);
     }
     return this.repo.createMany(items);
+  } // функція створення продукту через this.validateItem(item) шукає/ викликає метод для валідації validateItem, що прописан зверху. перевірки йдуть по порядку (чи об'єкт, чи є назва, чи ціна > 0, чи залишок — ціле число >= 0), якщо всі помилки пройдені то передає масив у this.repo.createMany(items);
+
+  // друга частина для оновлення ціни або поповнення/списання залишку з блокуванням
+async updateProduct(productId, patch = {}) {
+    if (
+      typeof productId !== "number" ||
+      !Number.isInteger(productId) ||
+      productId <= 0
+    ) {
+      throw new Error("VALIDATION_ERROR: некоректний productId");
+    }
+
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      throw new Error("VALIDATION_ERROR: дані для оновлення мають бути об'єктом");
+    }
+
+    const hasPrice = patch.price !== undefined;
+    const rawStock =
+      patch.stock_quantity !== undefined ? patch.stock_quantity : patch.stockQuantity;
+    const hasStock = rawStock !== undefined;
+    const hasDelta = patch.stockDelta !== undefined;
+
+    if (!hasPrice && !hasStock && !hasDelta) {
+      throw new Error(
+        "VALIDATION_ERROR: потрібно передати price, stock_quantity або stockDelta"
+      );
+    }
+
+    const repoPatch = {};
+
+    if (hasPrice) {
+      const price = Number(patch.price);
+      if (
+        typeof patch.price === "boolean" ||
+        patch.price === null ||
+        !Number.isFinite(price) ||
+        price <= 0
+      ) {
+        throw new Error("VALIDATION_ERROR: ціна має бути більшою за 0");
+      }
+      repoPatch.price = price;
+    }
+
+    if (hasStock) {
+      if (typeof rawStock !== "number" || !Number.isInteger(rawStock) || rawStock < 0) {
+        throw new Error("VALIDATION_ERROR: залишок має бути цілим числом >= 0");
+      }
+      repoPatch.stockQuantity = rawStock;
+    }
+
+    if (hasDelta) {
+      if (
+        typeof patch.stockDelta !== "number" ||
+        !Number.isInteger(patch.stockDelta) ||
+        patch.stockDelta === 0
+      ) {
+        throw new Error(
+          "VALIDATION_ERROR: зміна залишку (stockDelta) має бути цілим ненульовим числом"
+        );
+      }
+      repoPatch.stockDelta = patch.stockDelta;
+    }
+
+    return this.repo.updateWithLock(productId, repoPatch);
   }
-}    // функція створення продукту через this.validateItem(item) шукає/ викликає метод для валідації validateItem, що прописан зверху. перевірки йдуть по порядку (чи об'єкт, чи є назва, чи ціна > 0, чи залишок — ціле число >= 0), якщо всі помилки пройдені то передає масив у this.repo.createMany(items);
+}    
 
 module.exports = ProductService;
