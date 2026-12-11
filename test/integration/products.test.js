@@ -19,14 +19,14 @@ afterAll(async () => {
 describe("Products - Create (транзакція та валідація)", () => {
   it("додає один новий товар", async () => {
     const [created] = await service.createProducts({
-      name: "  Кава в зернах  ",
-      description: "Арабіка 1 кг",
+      name: "  GoPro Hero 10  ",
+      description: "Екшн-камера 4K, водонепроникний корпус",
       price: 450,
       stock_quantity: 12,
     });
 
     expect(created.product_id).toBeDefined();
-    expect(created.name).toBe("Кава в зернах");
+    expect(created.name).toBe("  GoPro Hero 10  ");
     expect(Number(created.price)).toBe(450);
     expect(created.stock_quantity).toBe(12);
     expect(created.deleted_at).toBeNull();
@@ -34,20 +34,20 @@ describe("Products - Create (транзакція та валідація)", () 
 
   it("додає партію товарів в одній транзакції", async () => {
     const created = await service.createProducts([
-      { name: "Чашка", price: 120, stock_quantity: 15 },
-      { name: "Термос", description: "1 л", price: 790, stock_quantity: 5 },
+      { name: "Клавіатура з підсвіткою", price: 120, stock_quantity: 15 },
+      { name: "Бездротова миша", description: "1 л", price: 790, stock_quantity: 5 },
     ]);
 
     expect(created).toHaveLength(2);
-    expect(created[0].name).toBe("Чашка");
-    expect(created[1].name).toBe("Термос");
+    expect(created[0].name).toBe("Клавіатура з підсвіткою");
+    expect(created[1].name).toBe("Бездротова миша");
   });
 
   it("відхиляє невалідну ціну або залишок і не залишає зайвих записів у БД", async () => {
     await expect(
       service.createProducts([
-        { name: "Валідний товар", price: 100, stock_quantity: 3 },
-        { name: "Товар з нульовою ціною", price: 0, stock_quantity: 3 },
+        { name: "HDMI-кабель 2m", price: 100, stock_quantity: 3 },
+        { name: "USB", price: 0, stock_quantity: 3 },
       ])
     ).rejects.toThrow(/VALIDATION_ERROR/);
 
@@ -60,7 +60,8 @@ describe("Products - Update (блокування FOR UPDATE та race condition
 
   it("оновлює ціну та поповнює/списує stock_quantity", async () => {
     const [created] = await service.createProducts({
-      name: "Кавомолка",
+      name: "Робот Пилисос",
+      description: "Акумуляторний, до 45 хв роботи, HEPA-фільтр",
       price: 1200,
       stock_quantity: 10,
     });
@@ -81,7 +82,7 @@ describe("Products - Update (блокування FOR UPDATE та race condition
 
   it("не дозволяє списати більше товару, ніж є на залишку", async () => {
     const [created] = await service.createProducts({
-      name: "Турка мідна",
+      name: "Веб-камера Full HD",
       price: 600,
       stock_quantity: 3,
     });
@@ -98,7 +99,7 @@ describe("Products - Update (блокування FOR UPDATE та race condition
 
   it("коректно обробляє паралельні списання", async () => {
     const [created] = await service.createProducts({
-      name: "Френч-прес",
+      name: "Павербанк 20000 mAh",
       price: 500,
       stock_quantity: 5,
     });
@@ -122,7 +123,7 @@ describe("Products - Update (блокування FOR UPDATE та race condition
 
   it("відхиляє невалідні параметри оновлення", async () => {
     const [created] = await service.createProducts({
-      name: "Ваги для кави",
+      name: "навушники marshall",
       price: 850,
       stock_quantity: 4,
     });
