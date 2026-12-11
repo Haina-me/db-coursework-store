@@ -1,63 +1,117 @@
 'use strict';
 
-async function findCartItemsByCustomer(trx, customerId) {
-    return trx('cart_item')
-        .select('product_id', 'quantity')
-        .where({ customer_id: customerId });
-}
-
-async function findProductForUpdate(trx, productId) {
-    return trx('product')
-        .select('product_id', 'name', 'price', 'stock_quantity', 'deleted_at')
-        .where({ product_id: productId })
-        .forUpdate()
+//дістати активний метод оплати клієнта
+async function findActivePaymentData(trx, paymentDataId, customerId) {
+    return trx('payment_data')
+        .where({ payment_data_id: paymentDataId, customer_id: customerId })
+        .whereNull('deleted_at')
         .first();
 }
 
-async function decrementProductStock(trx, productId, quantity) {
+//дістати активну адресу клієнта 
+async function findActiveAddress(trx, addressId, customerId) {
+    return trx('address')
+        .where({ address_id: addressId, customer_id: customerId })
+        .whereNull('deleted_at')
+        .first();
+}
+
+//дістати товари в кошику клієнта
+async function findCartItems(trx, customerId) {
+    return trx('cart_item')
+        .select('product_id', 'quantity')
+        .where({ customer_id: customerId })
+        .orderBy('product_id', 'asc')
+        .forUpdate();
+}
+
+//дістати товари з блокуванням рядків 
+async function lockProductsByIds(trx, productIds) {
+    return trx('product')
+        .select('product_id', 'name', 'price', 'stock_quantity', 'deleted_at')
+        .whereIn('product_id', productIds)
+        .orderBy('product_id', 'asc')
+        .forUpdate();
+}
+
+//покласти нове замовлення
+async function insertOrder(trx, orderData) {
+    const [order] = await trx('orders').insert(orderData).returning('*');
+    return order;
+}
+
+//покласти товари замовлення
+async function insertOrderProducts(trx, orderProducts) {
+    return trx('order_product').insert(orderProducts).returning('*');
+}
+
+// списати товари зі складу
+async function decrementStock(trx, productId, quantity) {
     return trx('product')
         .where({ product_id: productId })
         .decrement('stock_quantity', quantity);
 }
 
-async function insertOrder(trx, { customerId, addressId, paymentDataId, shippingMethod }) {
-    const [order] = await trx('orders')
-        .insert({
-            customer_id: customerId,
-            shipping_address_id: addressId,
-            payment_data_id: paymentDataId,
-            shipping_method: shippingMethod,
-        })
-        .returning('*');
+// очистити кошик клієнта
+async function clearCart(trx, customerId) {
+    return trx('cart_item').where({ customer_id: customerId }).del();
+}
 
+// дістати замовлення з блокуванням рядка
+async function findOrderByIdForUpdate(trx, orderId) {
+    return trx('orders')
+        .where({ order_id: orderId })
+        .forUpdate()
+        .first();
+}
+
+// дістати товари замовлення
+async function findOrderProducts(trx, orderId) {
+    return trx('order_product')
+        .select('product_id', 'quantity')
+        .where({ order_id: orderId })
+        .orderBy('product_id', 'asc');
+}
+
+// Оновлення статусу замовлення
+async function updateOrderStatus(trx, orderId, status) {
+    const [order] = await trx('orders')
+        .where({ order_id: orderId })
+        .update({ status })
+        .returning('*');
     return order;
 }
 
-async function insertOrderProducts(trx, orderId, items) {
-    const rows = items.map((item) => ({
-        order_id: orderId,
-        product_id: item.productId,
-        quantity: item.quantity,
-        price_at_purchase: item.price,
-    }));
-
-    return trx('order_product')
-        .insert(rows)
-        .returning('*');
+// Повернення товарів на склад
+async function incrementStock(trx, productId, quantity) {
+    return trx('product')
+        .where({ product_id: productId })
+        .increment('stock_quantity', quantity);
 }
 
-async function deleteCartItems(trx, customerId, productIds) {
-    return trx('cart_item')
-        .where({ customer_id: customerId })
-        .whereIn('product_id', productIds)
-        .del();
+// Видалення позицій замовлення та самого замовлення
+async function deleteOrderProducts(trx, orderId) {
+    return trx('order_product').where({ order_id: orderId }).del();
 }
+
+async function deleteOrderById(trx, orderId) {
+    return trx('orders').where({ order_id: orderId }).del();
+}
+
 
 module.exports = {
-    findCartItemsByCustomer,
-    findProductForUpdate,
-    decrementProductStock,
+    findActivePaymentData,
+    findActiveAddress,
+    findCartItems,
+    lockProductsByIds,
     insertOrder,
     insertOrderProducts,
-    deleteCartItems,
+    decrementStock,
+    clearCart,
+    findOrderByIdForUpdate,
+    findOrderProducts,
+    updateOrderStatus,
+    incrementStock,
+    deleteOrderProducts,
+    deleteOrderById
 };

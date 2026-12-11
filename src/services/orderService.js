@@ -1,98 +1,147 @@
 'use strict';
 
+const db = require('../db/knex');
 const orderRepository = require('../repositories/orderRepository');
 
-class NotFoundError extends Error {
-    constructor(message) {
-        super(message);
-        this.name = 'NotFoundError';
+const ALLOWED_TRANSITIONS = {
+    Pending: ['Processing', 'Cancelled'],
+    Processing: ['Shipped', 'Cancelled'],
+    Shipped: ['Delivered'],
+    Delivered: [],
+    Cancelled: [],
+};
+
+const DELETABLE_STATUSES = ['Pending', 'Cancelled'];
+
+async function restoreStock(trx, orderId) {
+    const items = await orderRepository.findOrderProducts(trx, orderId);
+
+    for (const item of items) {
+        await orderRepository.incrementStock(trx, item.product_id, item.quantity);
     }
 }
 
-class InsufficientStockError extends Error {
-    constructor(message) {
-        super(message);
-        this.name = 'InsufficientStockError';
+async function createOrder({ customerId, paymentDataId, addressId, shippingMethod }) {
+    if (!customerId || !paymentDataId || !addressId || !shippingMethod) {
+        throw new Error('Не вказано обовʼязкові дані для оформлення замовлення');
     }
-}
-
-async function createOrder(db, payload) {
-    const {
-        customerId,
-        addressId,
-        paymentDataId,
-        shippingMethod,
-        items,
-    } = payload;
 
     return db.transaction(async (trx) => {
-        let sourceItems;
 
-        if (Array.isArray(items) && items.length > 0) {
-            sourceItems = items;
-        } else {
-            const cartRows = await orderRepository.findCartItemsByCustomer(trx, customerId);
-
-            sourceItems = cartRows.map((row) => ({
-                productId: row.product_id,
-                quantity: row.quantity,
-            }));
+        const paymentData = await orderRepository.findActivePaymentData(trx, paymentDataId, customerId);
+        if (!paymentData) {
+            throw new Error('Метод оплати не знайдено або він не належить клієнту');
         }
 
-        if (sourceItems.length === 0) {
-            throw new Error('Order must contain at least one item');
+        const address = await orderRepository.findActiveAddress(trx, addressId, customerId);
+        if (!address) {
+            throw new Error('Адресу не знайдено або вона не належить клієнту');
         }
 
-        const sortedItems = [...sourceItems].sort((a, b) => a.productId - b.productId);
-        const verifiedItems = [];
+        const cartItems = await orderRepository.findCartItems(trx, customerId);
+        if (cartItems.length === 0) {
+            throw new Error('Кошик порожній');
+        }
 
-        for (const item of sortedItems) {
-            const product = await orderRepository.findProductForUpdate(trx, item.productId);
+        const productIds = cartItems.map((item) => item.product_id);
+        const products = await orderRepository.lockProductsByIds(trx, productIds);
+        const productMap = new Map(products.map((p) => [p.product_id, p]));
 
-            if (!product || product.deleted_at !== null) {
-                throw new NotFoundError(`Товар з id=${item.productId} не знайдено або видалено`);
+        for (const item of cartItems) {
+            const product = productMap.get(item.product_id);
+            if (!product) {
+                throw new Error(`Товар з ID ${item.product_id} не знайдено`);
             }
-
-            if (product.stock_quantity < item.quantity) {
-                throw new InsufficientStockError(
-                    `Недостатньо товару "${product.name}": на складі ${product.stock_quantity}, замовлено ${item.quantity}`,
+            if (product.deleted_at !== null) {
+                throw new Error(`Товар "${product.name}" більше не продається`);
+            }
+            if (item.quantity <= 0 || item.quantity > product.stock_quantity) {
+                throw new Error(
+                    `Недостатньо товару "${product.name}": у кошику ${item.quantity}, на складі ${product.stock_quantity}`
                 );
             }
-
-            verifiedItems.push({
-                productId: item.productId,
-                quantity: item.quantity,
-                price: product.price,
-            });
-
-            await orderRepository.decrementProductStock(trx, item.productId, item.quantity);
         }
 
         const order = await orderRepository.insertOrder(trx, {
-            customerId,
-            addressId,
-            paymentDataId,
-            shippingMethod,
+            customer_id: customerId,
+            payment_data_id: paymentDataId,
+            shipping_address_id: addressId,
+            shipping_method: shippingMethod,
         });
 
-        const orderItems = await orderRepository.insertOrderProducts(
+        const orderProducts = await orderRepository.insertOrderProducts(
             trx,
-            order.order_id,
-            verifiedItems,
+            cartItems.map((item) => ({
+                order_id: order.order_id,
+                product_id: item.product_id,
+                quantity: item.quantity,
+                price_at_purchase: productMap.get(item.product_id).price,
+            }))
         );
 
-        const purchasedProductIds = verifiedItems.map((item) => item.productId);
-        await orderRepository.deleteCartItems(trx, customerId, purchasedProductIds);
+        for (const item of cartItems) {
+            await orderRepository.decrementStock(trx, item.product_id, item.quantity);
+        }
 
-        return {
-            ...order,
-            items: orderItems,
-        };
+        await orderRepository.clearCart(trx, customerId);
+
+        return { ...order, products: orderProducts };
+    });
+}
+
+async function updateOrderStatus(orderId, newStatus) {
+    if (!orderId || !newStatus) {
+        throw new Error('Необхідно вказати ID замовлення та новий статус');
+    }
+
+    return db.transaction(async (trx) => {
+        const order = await orderRepository.findOrderByIdForUpdate(trx, orderId);
+        if (!order) {
+            throw new Error(`Замовлення з ID ${orderId} не знайдено`);
+        }
+
+        if (!ALLOWED_TRANSITIONS[order.status]?.includes(newStatus)) {
+            throw new Error(`Неможливо змінити статус з "${order.status}" на "${newStatus}"`);
+        }
+
+        const updatedOrder = await orderRepository.updateOrderStatus(trx, orderId, newStatus);
+
+        if (newStatus === 'Cancelled') {
+            await restoreStock(trx, orderId);
+        }
+
+        return updatedOrder;
+    });
+}
+
+async function deleteOrder(orderId) {
+    if (!orderId) {
+        throw new Error('Необхідно вказати ID замовлення');
+    }
+
+    return db.transaction(async (trx) => {
+        const order = await orderRepository.findOrderByIdForUpdate(trx, orderId);
+        if (!order) {
+            throw new Error(`Замовлення з ID ${orderId} не знайдено`);
+        }
+
+        if (!DELETABLE_STATUSES.includes(order.status)) {
+            throw new Error(`Не можна видалити замовлення зі статусом "${order.status}"`);
+        }
+
+        if (order.status === 'Pending') {
+            await restoreStock(trx, orderId);
+        }
+
+        await orderRepository.deleteOrderProducts(trx, orderId);
+        await orderRepository.deleteOrderById(trx, orderId);
+
+        return order;
     });
 }
 
 module.exports = {
     createOrder,
-    InsufficientStockError,
-    NotFoundError,
+    updateOrderStatus,
+    deleteOrder,
 };
