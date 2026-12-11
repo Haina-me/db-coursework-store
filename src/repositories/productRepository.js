@@ -14,6 +14,7 @@ class ProductRepository {
       const prices = products.map((p) => String(p.price));
       const stocks = products.map((p) => p.stock_quantity);
 
+      // звичайний SQL-запит у вигляді рядка всередині JS, який передається в PostgreSQL через Knex
       const sql = `
         INSERT INTO product (name, description, price, stock_quantity)
         SELECT
@@ -26,6 +27,63 @@ class ProductRepository {
 
       const res = await trx.raw(sql, [names, descriptions, prices, stocks]);
       return res.rows;
+    });
+  }
+
+  // Новий метод для оновлення ціни або попвнення/списання з блокуванням
+  async updateWithLock(productId, { price, stockQuantity, stockDelta } = {}) {
+    return this.db.transaction(async (trx) => {
+      const selectSql = `
+        SELECT product_id, name, description, price, stock_quantity, deleted_at
+        FROM product
+        WHERE product_id = ? AND deleted_at IS NULL  
+        FOR UPDATE
+      `; //де product_id дорівнює переданому ID товару І товар не видалено
+ 
+
+      //Виконай SQL-запит selectSql з підставленим productId, візьми перший знайдений товар з результату і, якщо такого товару немає (або він видалений), покажи помилку NOT_FOUND
+      const selectRes = await trx.raw(selectSql, [productId]);
+      const current = selectRes.rows[0];
+
+      //Якщо товар з таким ID не знайшовся створи помилку з текстом Product <id> not found, та відразу перерви виконання (зупини транзакцію)
+      if (!current) {
+        const err = new Error(`Product ${productId} not found`);
+        err.code = "NOT_FOUND";
+        throw err;
+      }
+
+// 1. Знаходимо і блокуємо активний рядок товару до кінця транзакції (щоб паралельні транзакції не змінили його в цей момент)
+// 2. Перевіряємо, що товар існує (якщо ні показуємо помилку, не чіпаючи дані)
+// 3. Рахуємо нову ціну/залишок уже на гарантовано актуальному стані та записуємо зміни
+
+
+// порахувати ітогову ціну та залишок на складі на базі/основі поточного овару, якзо кігцевий залишок не ціле число або меншеза нуль, перервати та видати помилку Insufficient stock or invalid stock_quantity. Інакше оновити товар у БД і повернути оновлений рядок
+      const nextPrice = price !== undefined ? String(price) : current.price;
+
+      let nextStock = Number(current.stock_quantity);
+      if (stockQuantity !== undefined) {
+        nextStock = Number(stockQuantity);
+      }
+      if (stockDelta !== undefined) {
+        nextStock += Number(stockDelta);
+      }
+
+      if (!Number.isInteger(nextStock) || nextStock < 0) {
+        const err = new Error("Insufficient stock or invalid stock_quantity");
+        err.code = "INVALID_STOCK";
+        throw err;
+      }
+
+      const updateSql = `
+        UPDATE product
+        SET price = ?::numeric(12, 2),
+            stock_quantity = ?::integer
+        WHERE product_id = ? AND deleted_at IS NULL
+        RETURNING product_id, name, description, price, stock_quantity, deleted_at
+      `; //задай нові значення (онови) в колонку price запиши передане значення, приведене до точного десяткового числа з максимум 12 цифрами всього і 2 знаками після коми і в колонку stock_quantity запиши передане значення, приведене до цілого числа
+
+      const updateRes = await trx.raw(updateSql, [nextPrice, nextStock, productId]);
+      return updateRes.rows[0];
     });
   }
 }
