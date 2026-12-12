@@ -121,6 +121,35 @@ async function findByCustomerId(
         .offset(offset);
 }
 
+// Деталі конкретного замовлення разом із позиціями та загальною сумою
+async function findDetailsById(db, orderId, { customerId } = {}) {
+    const query = db('order_product as op')
+        .join('orders as o', 'o.order_id', 'op.order_id')
+        .join('product as p', 'p.product_id', 'op.product_id')
+        .select(
+            'o.order_id',
+            'o.customer_id',
+            'o.shipping_method',
+            'o.order_date',
+            'o.status',
+            'p.product_id',
+            'p.name as product_name',
+            'op.quantity',
+            'op.price_at_purchase',
+            db.raw('op.quantity * op.price_at_purchase AS line_total'),
+            db.raw('SUM(op.quantity * op.price_at_purchase) OVER () AS order_total')
+        )
+        .where('o.order_id', orderId)
+        .orderBy('p.product_id', 'asc');
+
+    if (customerId) {
+        query.andWhere('o.customer_id', customerId);
+    }
+
+    return query;
+}
+
+
 
 
 module.exports = {
@@ -138,7 +167,8 @@ module.exports = {
     updateOrderStatus,
     incrementStock,
     deleteOrderProducts,
-    deleteOrderById
+    deleteOrderById,
+    findDetailsById
 };
 
 

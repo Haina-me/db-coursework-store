@@ -185,9 +185,51 @@ async function getCustomerOrders(
 }
 
 
+// Деталі конкретного замовлення разом із позиціями та загальною сумою
+async function getOrderDetails(orderId, { customerId } = {}) {
+    const id = Number(orderId);
+    if (!isPositiveInteger(id)) {
+        throw new Error('orderId має бути додатним цілим числом');
+    }
+
+    let parsedCustomerId;
+    if (customerId !== undefined) {
+        parsedCustomerId = Number(customerId);
+        if (!isPositiveInteger(parsedCustomerId)) {
+            throw new Error('customerId має бути додатним цілим числом');
+        }
+    }
+
+    const rows = await orderRepository.findDetailsById(db, id, {
+        customerId: parsedCustomerId,
+    });
+    if (rows.length === 0) {
+        return null;
+    }
+
+    const [first] = rows;
+    return {
+        orderId: first.order_id,
+        shippingMethod: first.shipping_method,
+        orderDate: first.order_date,
+        status: first.status,
+        total: Number(first.order_total),
+        items: rows.map((row) => ({
+            productId: row.product_id,
+            name: row.product_name,
+            quantity: row.quantity,
+            priceAtPurchase: Number(row.price_at_purchase),
+            lineTotal: Number(row.line_total),
+        })),
+    };
+}
+
+
+
 module.exports = {
     createOrder,
     updateOrderStatus,
     deleteOrder,
-    getCustomerOrders
+    getCustomerOrders,
+    getOrderDetails
 };
