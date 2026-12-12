@@ -85,7 +85,70 @@ async function findInsufficientStockItems({
   });
 }
 
+async function changeCartItemQuantity(customerId, productId, quantity) {
+  assertPositiveInt(customerId, "customerId");
+  assertPositiveInt(productId, "productId");
+  if (!Number.isInteger(quantity) || quantity < 0) {
+    throw new ValidationError("quantity має бути цілим числом, не меншим за 0");
+  }
+
+  if (quantity === 0) {
+    const item = await removeFromCart(customerId, productId);
+    return { removed: true, item };
+  }
+
+  return db.transaction(async (trx) => {
+    const product = await cartRepository.lockActiveProduct(productId, trx);
+    if (!product) {
+      throw new NotFoundError("Товар не знайдено або його видалено");
+    }
+
+    const current = await cartRepository.findCartItem(
+      customerId,
+      productId,
+      trx,
+    );
+    if (!current) {
+      throw new NotFoundError("Цього товару немає в кошику клієнта");
+    }
+
+    if (quantity > product.stock_quantity) {
+      throw new InsufficientStockError(
+        `На складі лише ${product.stock_quantity} шт.`,
+      );
+    }
+
+    const [item] = await cartRepository.updateCartItemQuantity(
+      customerId,
+      productId,
+      quantity,
+      trx,
+    );
+    return { removed: false, item };
+  });
+}
+
+async function removeFromCart(customerId, productId) {
+  assertPositiveInt(customerId, "customerId");
+  assertPositiveInt(productId, "productId");
+
+  const [deleted] = await cartRepository.deleteCartItem(customerId, productId);
+  if (!deleted) {
+    throw new NotFoundError("Цього товару немає в кошику клієнта");
+  }
+  return deleted;
+}
+
+async function clearCart(customerId, trx) {
+  assertPositiveInt(customerId, "customerId");
+  return cartRepository.deleteAllCartItems(customerId, trx);
+}
+
 module.exports = {
+  changeCartItemQuantity,
+  removeFromCart,
+  clearCart,
+
   findInsufficientStockItems,
   addToCart,
   getCart,

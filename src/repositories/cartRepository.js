@@ -78,7 +78,32 @@ function findInsufficientStockItems({ customerId, limit, offset }) {
   return query;
 }
 
+function updateCartItemQuantity(customerId, productId, quantity, trx) {
+  return trx("cart_item")
+    .where({ customer_id: customerId, product_id: productId })
+    .update({ quantity })
+    .returning("*");
+}
+
+function deleteCartItem(customerId, productId, trx = db) {
+  return trx("cart_item")
+    .where({ customer_id: customerId, product_id: productId })
+    .del()
+    .returning("*");
+}
+
+function deleteAllCartItems(customerId, trx = db) {
+  return trx("cart_item")
+    .where({ customer_id: customerId })
+    .del()
+    .returning("*");
+}
+
 module.exports = {
+  updateCartItemQuantity,
+  deleteCartItem,
+  deleteAllCartItems,
+
   findInsufficientStockItems,
   lockActiveCustomer,
   lockActiveProduct,
