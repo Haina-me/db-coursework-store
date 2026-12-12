@@ -51,7 +51,35 @@ function findCartByCustomer(customerId, { limit, offset }) {
     .offset(offset);
 }
 
+function findInsufficientStockItems({ customerId, limit, offset }) {
+  const query = db("cart_item as ci")
+    .join("product as p", "p.product_id", "ci.product_id")
+    .select(
+      "ci.customer_id",
+      "ci.product_id",
+      "p.name as product_name",
+      "ci.quantity",
+      "p.stock_quantity",
+      db.raw("ci.quantity - p.stock_quantity AS shortage"),
+    )
+    .where("ci.quantity", ">", db.ref("p.stock_quantity"))
+    .whereNull("p.deleted_at")
+    .orderBy([
+      { column: "shortage", order: "desc" },
+      { column: "ci.customer_id" },
+      { column: "ci.product_id" },
+    ])
+    .limit(limit)
+    .offset(offset);
+
+  if (customerId !== undefined) {
+    query.where("ci.customer_id", customerId);
+  }
+  return query;
+}
+
 module.exports = {
+  findInsufficientStockItems,
   lockActiveCustomer,
   lockActiveProduct,
   findCartItem,

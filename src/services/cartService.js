@@ -66,7 +66,27 @@ async function getCart(customerId, { limit = 20, offset = 0 } = {}) {
   return cartRepository.findCartByCustomer(customerId, { limit, offset });
 }
 
+async function findInsufficientStockItems({
+  customerId,
+  limit = 20,
+  offset = 0,
+} = {}) {
+  if (customerId !== undefined) {
+    assertPositiveInt(customerId, "customerId");
+  }
+  assertPositiveInt(limit, "limit");
+  if (!Number.isInteger(offset) || offset < 0) {
+    throw new ValidationError("offset має бути цілим числом, не меншим за 0");
+  }
+  return cartRepository.findInsufficientStockItems({
+    customerId,
+    limit,
+    offset,
+  });
+}
+
 module.exports = {
+  findInsufficientStockItems,
   addToCart,
   getCart,
   ValidationError,
