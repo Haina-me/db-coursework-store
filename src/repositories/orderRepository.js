@@ -98,12 +98,37 @@ async function deleteOrderById(trx, orderId) {
     return trx('orders').where({ order_id: orderId }).del();
 }
 
+//Список замовлень клієнта з фільтрацією за статусом, сортуванням та пагінацією (LIMIT/OFFSET)
+async function findByCustomerId(
+    db,
+    customerId,
+    { status, sortDirection = 'desc', limit = 10, offset = 0 } = {}
+) {
+    const direction = String(sortDirection).toLowerCase() === 'asc' ? 'asc' : 'desc';
+
+    const query = db('orders')
+        .select('*')
+        .where('customer_id', customerId);
+
+    if (status) {
+        query.andWhere('status', status);
+    }
+
+    return query
+        .orderBy('order_date', direction)
+        .orderBy('order_id', direction)
+        .limit(limit)
+        .offset(offset);
+}
+
+
 
 module.exports = {
     findActivePaymentData,
     findActiveAddress,
     findCartItems,
     lockProductsByIds,
+    findByCustomerId,
     insertOrder,
     insertOrderProducts,
     decrementStock,
@@ -115,3 +140,6 @@ module.exports = {
     deleteOrderProducts,
     deleteOrderById
 };
+
+
+

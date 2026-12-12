@@ -13,6 +13,7 @@ const ALLOWED_TRANSITIONS = {
 
 const DELETABLE_STATUSES = ['Pending', 'Cancelled'];
 
+// Повернення товарів на склад для скасованого замовлення
 async function restoreStock(trx, orderId) {
     const items = await orderRepository.findOrderProducts(trx, orderId);
 
@@ -45,7 +46,7 @@ async function createOrder({ customerId, paymentDataId, addressId, shippingMetho
 
         const productIds = cartItems.map((item) => item.product_id);
         const products = await orderRepository.lockProductsByIds(trx, productIds);
-        const productMap = new Map(products.map((p) => [p.product_id, p]));
+        const productMap = new Map(products.map((p) => [p.product_id, p])); // хеш-таблиця  ключ: product_id значення: увесь об'єкт товару:
 
         for (const item of cartItems) {
             const product = productMap.get(item.product_id);
@@ -140,8 +141,53 @@ async function deleteOrder(orderId) {
     });
 }
 
+
+//Список замовлень клієнта з фільтрацією за статусом, сортуванням та пагінацією (LIMIT/OFFSET)
+const ORDER_STATUSES = Object.keys(ALLOWED_TRANSITIONS);
+const SORT_DIRECTIONS = ['asc', 'desc'];
+const MAX_LIMIT = 100;
+
+function isPositiveInteger(value) {
+    return Number.isInteger(value) && value > 0;
+}
+
+async function getCustomerOrders(
+    customerId,
+    { status, sortDirection = 'desc', page = 1, limit = 10 } = {}
+) {
+    const id = Number(customerId);
+    const pageNumber = Number(page);
+    const pageSize = Number(limit);
+    const normalizedDirection = String(sortDirection).toLowerCase();
+
+    if (!isPositiveInteger(id)) {
+        throw new Error('customerId має бути додатним цілим числом');
+    }
+    if (!isPositiveInteger(pageNumber) || !isPositiveInteger(pageSize)) {
+        throw new Error('page та limit мають бути додатними цілими числами');
+    }
+    if (status && !ORDER_STATUSES.includes(status)) {
+        throw new Error(`Невідомий статус: ${status}`);
+    }
+    if (!SORT_DIRECTIONS.includes(normalizedDirection)) {
+        throw new Error("sortDirection має бути 'asc' або 'desc'");
+    }
+
+    const safeLimit = Math.min(pageSize, MAX_LIMIT);
+    const orders = await orderRepository.findByCustomerId(db, id, {
+        status,
+        sortDirection: normalizedDirection,
+        limit: safeLimit,
+        offset: (pageNumber - 1) * safeLimit,
+    });
+
+    return { page: pageNumber, limit: safeLimit, orders };
+}
+
+
 module.exports = {
     createOrder,
     updateOrderStatus,
     deleteOrder,
+    getCustomerOrders
 };
