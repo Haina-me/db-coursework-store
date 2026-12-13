@@ -157,6 +157,31 @@ async updateProduct(productId, patch = {}) {
       offset,
     });
   }
+  async deleteProduct(productId) {
+    if (!Number.isInteger(productId) || productId <= 0) {
+      throw new Error("VALIDATION_ERROR: некоректний productId");
+    }
+
+    return this.repo.db.transaction(async (trx) => {
+      const existing = await trx("product")
+        .where({ product_id: productId })
+        .first();
+
+      if (!existing) {
+        throw new Error("NOT_FOUND: товар не знайдено");
+      }
+
+      const inOrders = await this.repo.hasOrders(productId, trx);
+
+      if (inOrders) {
+        const updated = await this.repo.softDelete(productId, trx);
+        return { mode: "soft", product: updated };
+      }
+
+      await this.repo.hardDelete(productId, trx);
+      return { mode: "hard", deletedId: productId };
+    });
+  }
 }    
 
 
