@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "test": "knex migrate:latest --env test && jest --runInBand",
-    "test:customers": "jest test/integration/customers-select.test.js --runInBand"
+    "test:customers": "jest test/integration/customers-analytics.test.js --runInBand"
   },
   "repository": {
     "type": "git",

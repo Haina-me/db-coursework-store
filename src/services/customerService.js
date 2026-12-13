@@ -8,6 +8,12 @@ const PHONE_REGEX = /^\+?[0-9]{10,15}$/;
 const CARD_MASK_REGEX = /^\*{4} \*{4} \*{4} [0-9]{4}$/;
 const EXPIRATION_REGEX = /^(0[1-9]|1[0-2])\/[0-9]{2}$/;
 const ALLOWED_CARD_TYPES = new Set(["Visa", "Mastercard"]);
+const ALLOWED_SHIPPING_METHODS = new Set([
+  "Нова Пошта",
+  "Укрпошта",
+  "Самовивіз",
+  "Кур'єр",
+]);
 
 function createAppError(status, message) {
   const err = new Error(message);
