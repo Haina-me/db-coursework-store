@@ -24,7 +24,7 @@ function hashPassword(plainPassword) {
 function parsePositiveInt(value, fieldName) {
   const num = Number(value);
   if (!Number.isInteger(num) || num <= 0) {
-    throw createAppError(400, `${fieldName} must be a positive integer`);
+    throw createAppError(400, `${fieldName} має бути додатнім цілим числом`);
   }
   return num;
 }
@@ -37,16 +37,16 @@ function validateCustomerInput({ name, email, password, phone }) {
   const plainPassword = typeof password === "string" ? password : "";
 
   if (cleanName.length < 2 || cleanName.length > 255) {
-    throw createAppError(400, "Name must be between 2 and 255 characters");
+    throw createAppError(400, "Ім'я має бути довжиною від 2 до 255 символів");
   }
   if (!EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 255) {
-    throw createAppError(400, "Invalid email format");
+    throw createAppError(400, "Невірний формат email");
   }
   if (plainPassword.length < 8) {
-    throw createAppError(400, "Password must be at least 8 characters long");
+    throw createAppError(400, "Пароль має бути не менше 8 символів");
   }
   if (!PHONE_REGEX.test(cleanPhone) || cleanPhone.length > 20) {
-    throw createAppError(400, "Invalid phone number format");
+    throw createAppError(400, "Невірний формат номера телефону");
   }
 
   return {
@@ -65,7 +65,7 @@ function normalizeOptionalAddress(address) {
 
   if (!city && !street) return null;
   if (!city || city.length > 100 || !street || street.length > 255) {
-    throw createAppError(400, "Address must include valid city and street");
+    throw createAppError(400, "Адреса має містити дійсне місто та вулицю");
   }
 
   return { city, street };
@@ -94,13 +94,19 @@ function normalizeOptionalPayment(payment) {
 
   if (!cardType && !cardMask && !expirationDate) return null;
   if (!ALLOWED_CARD_TYPES.has(cardType)) {
-    throw createAppError(400, "Unsupported card type");
+    throw createAppError(400, "Непідтримуваний тип картки");
   }
   if (!CARD_MASK_REGEX.test(cardMask)) {
-    throw createAppError(400, "Card mask must match '**** **** **** 1234'");
+    throw createAppError(
+      400,
+      "Маска картки має відповідати формату '**** **** **** 1234'",
+    );
   }
   if (!EXPIRATION_REGEX.test(expirationDate)) {
-    throw createAppError(400, "Expiration date must match 'MM/YY'");
+    throw createAppError(
+      400,
+      "Дата закінчення має відповідати формату 'MM/YY'",
+    );
   }
 
   return { cardType, cardMask, expirationDate };
@@ -118,7 +124,7 @@ async function registerCustomer(payload) {
   });
 
   if (!created) {
-    throw createAppError(409, "Active customer with this email already exists");
+    throw createAppError(409, "Активний клієнт з цим email вже існує");
   }
 
   return created;
@@ -130,7 +136,7 @@ async function setDefaultAddress(customerId, addressId) {
 
   const updated = await customerRepository.setDefaultAddress(cid, aid);
   if (!updated) {
-    throw createAppError(404, "Active customer address not found");
+    throw createAppError(404, "Активна адреса клієнта не знайдена");
   }
   return updated;
 }
@@ -141,13 +147,25 @@ async function setDefaultPayment(customerId, paymentDataId) {
 
   const updated = await customerRepository.setDefaultPayment(cid, pid);
   if (!updated) {
-    throw createAppError(404, "Active customer payment method not found");
+    throw createAppError(404, "Активний метод оплати клієнта не знайдено");
   }
   return updated;
+}
+
+async function softDeleteCustomer(customerId) {
+  const validCustomerId = parsePositiveInt(customerId, "customerId");
+  const result = await customerRepository.softDeleteCustomer(validCustomerId);
+
+  if (!result) {
+    throw createAppError(404, "Активного клієнта не знайдено");
+  }
+
+  return result;
 }
 
 module.exports = {
   registerCustomer,
   setDefaultAddress,
   setDefaultPayment,
+  softDeleteCustomer,
 };
