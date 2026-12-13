@@ -224,6 +224,49 @@ async function getOrderDetails(orderId, { customerId } = {}) {
     };
 }
 
+const REVENUE_STATUSES = ['Processing', 'Shipped', 'Delivered'];
+
+
+// Щомісячний дохід, кількість замовлень і унікальних товарів із накопичувальним підсумком
+async function getMonthlyAnalytics({
+    statuses = REVENUE_STATUSES,
+    minRevenue = 0,
+} = {}) {
+    const isValidStatuses =
+        Array.isArray(statuses) &&
+        statuses.length > 0 &&
+        statuses.every((status) => ORDER_STATUSES.includes(status));
+
+    if (!isValidStatuses) {
+        throw new Error('statuses має бути непорожнім масивом відомих статусів');
+    }
+
+    const parsedMinRevenue = Number(minRevenue);
+    if (
+        minRevenue === null ||
+        minRevenue === '' ||
+        !Number.isFinite(parsedMinRevenue) ||
+        parsedMinRevenue < 0
+    ) {
+        throw new Error('minRevenue має бути невід’ємним числом');
+    }
+
+    const rows = await orderRepository.getMonthlyStats(db, {
+        statuses,
+        minRevenue: parsedMinRevenue,
+    });
+
+    return rows.map((row) => ({
+        month: row.month,
+        ordersCount: row.orders_count,
+        uniqueProductsCount: row.unique_products_count,
+        revenue: Number(row.revenue),
+        cumulativeOrders: row.cumulative_orders,
+        cumulativeRevenue: Number(row.cumulative_revenue),
+    }));
+}
+
+
 
 
 module.exports = {
@@ -231,5 +274,6 @@ module.exports = {
     updateOrderStatus,
     deleteOrder,
     getCustomerOrders,
-    getOrderDetails
+    getOrderDetails,
+    getMonthlyAnalytics
 };

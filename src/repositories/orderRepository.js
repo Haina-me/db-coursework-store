@@ -149,6 +149,40 @@ async function findDetailsById(db, orderId, { customerId } = {}) {
     return query;
 }
 
+// Щомісячний дохід, кількість замовлень і унікальних товарів із накопичувальним підсумком
+async function getMonthlyStats(db, { statuses, minRevenue = 0 } = {}) {
+    return db
+        .with('monthly', (qb) => {
+            qb.from('orders as o')
+                .leftJoin('order_product as op', 'op.order_id', 'o.order_id')
+                .leftJoin('product as p', 'p.product_id', 'op.product_id')
+                .select(
+                    db.raw("date_trunc('month', o.order_date) AS month"),
+                    db.raw('COUNT(DISTINCT o.order_id) AS orders_count'),
+                    db.raw('COUNT(DISTINCT p.product_id) AS unique_products_count'),
+                    db.raw('COALESCE(SUM(op.quantity * op.price_at_purchase), 0) AS revenue')
+                )
+                .groupByRaw('1')
+                .havingRaw('COALESCE(SUM(op.quantity * op.price_at_purchase), 0) >= ?', [
+                    minRevenue,
+                ]);
+
+            if (Array.isArray(statuses) && statuses.length > 0) {
+                qb.whereIn('o.status', statuses);
+            }
+        })
+        .from('monthly')
+        .select(
+            db.raw("to_char(monthly.month, 'YYYY-MM') AS month"),
+            db.raw('orders_count::int AS orders_count'),
+            db.raw('unique_products_count::int AS unique_products_count'),
+            'revenue',
+            db.raw('(SUM(orders_count) OVER (ORDER BY monthly.month))::int AS cumulative_orders'),
+            db.raw('SUM(revenue) OVER (ORDER BY monthly.month) AS cumulative_revenue')
+        )
+        .orderBy('monthly.month', 'asc');
+}
+
 
 
 
@@ -168,7 +202,8 @@ module.exports = {
     incrementStock,
     deleteOrderProducts,
     deleteOrderById,
-    findDetailsById
+    findDetailsById,
+    getMonthlyStats
 };
 
 
