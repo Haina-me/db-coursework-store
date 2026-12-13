@@ -190,8 +190,66 @@ async function setDefaultPayment(customerId, paymentDataId) {
   });
 }
 
+// Софт деліт клієнта, його активних адрес та карток (з is_default = FALSE)
+// очищення кошика в одній транзакції з міткою deleted_at.
+
+async function softDeleteCustomer(customerId) {
+  return db.transaction(async (trx) => {
+    const res = await trx.raw(
+      `
+      WITH params AS (
+        SELECT ?::integer AS cid, now() AS ts
+      ),
+      upd_customer AS (
+        UPDATE customer c
+        SET deleted_at = p.ts
+        FROM params p
+        WHERE c.customer_id = p.cid
+          AND c.deleted_at IS NULL
+        RETURNING c.customer_id, c.deleted_at
+      ),
+      upd_address AS (
+        UPDATE address a
+        SET deleted_at = p.ts,
+            is_default = FALSE
+        FROM params p, upd_customer uc
+        WHERE a.customer_id = uc.customer_id
+          AND a.deleted_at IS NULL
+        RETURNING a.address_id
+      ),
+      upd_payment AS (
+        UPDATE payment_data pd
+        SET deleted_at = p.ts,
+            is_default = FALSE
+        FROM params p, upd_customer uc
+        WHERE pd.customer_id = uc.customer_id
+          AND pd.deleted_at IS NULL
+        RETURNING pd.payment_data_id
+      ),
+      del_cart AS (
+        DELETE FROM cart_item ci
+        USING params p, upd_customer uc
+        WHERE ci.customer_id = uc.customer_id
+        RETURNING ci.product_id
+      )
+      SELECT
+        uc.customer_id,
+        uc.deleted_at,
+        (SELECT count(*)::int FROM upd_address) AS addresses_deactivated,
+        (SELECT count(*)::int FROM upd_payment) AS payments_deactivated,
+        (SELECT count(*)::int FROM del_cart) AS cart_items_removed
+      FROM upd_customer uc
+      `,
+      [customerId],
+    );
+
+    return res.rows[0] || null;
+  });
+}
+
 module.exports = {
   registerCustomer,
   setDefaultAddress,
   setDefaultPayment,
+  softDeleteCustomer,
 };
