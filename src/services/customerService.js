@@ -236,6 +236,10 @@ async function listActiveCustomers({
   });
 }
 
+async function getProductRevenueByShippingMethod() {
+  return customerRepository.getProductRevenueByShippingMethod();
+}
+
 module.exports = {
   registerCustomer,
   setDefaultAddress,
