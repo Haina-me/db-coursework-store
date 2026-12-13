@@ -163,9 +163,84 @@ async function softDeleteCustomer(customerId) {
   return result;
 }
 
+async function getCustomerProfile(customerId) {
+  const validCustomerId = parsePositiveInt(customerId, "customerId");
+  const rows = await customerRepository.getCustomerProfile(validCustomerId);
+
+  if (!rows || rows.length === 0) {
+    throw createHttpError(404, "Активного клієнта не знайдено");
+  }
+
+  const first = rows[0];
+  const addressesMap = new Map();
+  const paymentsMap = new Map();
+
+  for (const row of rows) {
+    if (row.address_id && !addressesMap.has(row.address_id)) {
+      addressesMap.set(row.address_id, {
+        address_id: row.address_id,
+        city: row.city,
+        street: row.street,
+        is_default: row.is_default_address,
+      });
+    }
+
+    if (row.payment_data_id && !paymentsMap.has(row.payment_data_id)) {
+      paymentsMap.set(row.payment_data_id, {
+        payment_data_id: row.payment_data_id,
+        card_type: row.card_type,
+        card_mask: row.card_mask,
+        expiration_date: row.expiration_date,
+        is_default: row.is_default_payment,
+      });
+    }
+  }
+
+  return {
+    customer_id: first.customer_id,
+    name: first.name,
+    email: first.email,
+    phone: first.phone,
+    addresses: Array.from(addressesMap.values()),
+    payments: Array.from(paymentsMap.values()),
+  };
+}
+
+async function listActiveCustomers({
+  city = null,
+  limit = 10,
+  offset = 0,
+} = {}) {
+  let normalizedCity = null;
+  if (city !== undefined && city !== null && String(city).trim() !== "") {
+    normalizedCity = String(city).trim();
+  }
+
+  const parsedLimit = Number(limit);
+  if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
+    throw createHttpError(
+      400,
+      "Параметр limit має бути цілим числом від 1 до 100",
+    );
+  }
+
+  const parsedOffset = Number(offset);
+  if (!Number.isInteger(parsedOffset) || parsedOffset < 0) {
+    throw createHttpError(400, "Параметр offset має бути цілим числом >= 0");
+  }
+
+  return customerRepository.listActiveCustomers({
+    city: normalizedCity,
+    limit: parsedLimit,
+    offset: parsedOffset,
+  });
+}
+
 module.exports = {
   registerCustomer,
   setDefaultAddress,
   setDefaultPayment,
   softDeleteCustomer,
+  getCustomerProfile,
+  listActiveCustomers,
 };
