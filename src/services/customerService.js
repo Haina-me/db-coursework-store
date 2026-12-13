@@ -236,8 +236,31 @@ async function listActiveCustomers({
   });
 }
 
-async function getProductRevenueByShippingMethod() {
-  return customerRepository.getProductRevenueByShippingMethod();
+async function getProductRevenueByShipping({
+  shippingMethod = null,
+  minRevenue = 0,
+} = {}) {
+  let normalizedShippingMethod = null;
+  if (
+    shippingMethod !== undefined &&
+    shippingMethod !== null &&
+    String(shippingMethod).trim() !== ""
+  ) {
+    normalizedShippingMethod = String(shippingMethod).trim();
+    if (!ALLOWED_SHIPPING_METHODS.has(normalizedShippingMethod)) {
+      throw createAppError(400, "Непідтримуваний спосіб доставки");
+    }
+  }
+
+  const parsedMinRevenue = Number(minRevenue);
+  if (!Number.isFinite(parsedMinRevenue) || parsedMinRevenue < 0) {
+    throw createAppError(400, "Параметр minRevenue має бути числом >= 0");
+  }
+
+  return customerRepository.getProductRevenueByShipping({
+    shippingMethod: normalizedShippingMethod,
+    minRevenue: parsedMinRevenue,
+  });
 }
 
 module.exports = {
@@ -247,5 +270,5 @@ module.exports = {
   softDeleteCustomer,
   getCustomerProfile,
   listActiveCustomers,
-  getProductRevenueByShippingMethod,
+  getProductRevenueByShipping,
 };

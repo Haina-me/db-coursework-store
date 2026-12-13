@@ -318,66 +318,58 @@ async function listActiveCustomers({ city = null, limit = 10, offset = 0 }) {
   return res.rows;
 }
 
-async function getProductRevenueByShippingMethod() {
+// Рейтинг товарів за виручкою по способах доставки
+
+async function getProductRevenueByShipping({
+  shippingMethod = null,
+  minRevenue = 0,
+} = {}) {
   const res = await db.raw(
     `
-    WITH order_line_revenue AS (
+    WITH shipping_sales AS (
       SELECT
         o.shipping_method,
         p.product_id,
         p.name AS product_name,
-        CASE WHEN p.deleted_at IS NULL THEN 'Активний' ELSE 'Архівний' END AS product_status,
-        op.quantity,
-        op.quantity * op.price_at_purchase AS line_revenue
+        COUNT(DISTINCT op.order_id)::int AS orders_count,
+        SUM(op.quantity)::int AS units_sold,
+        SUM(op.quantity * op.price_at_purchase)::numeric(12, 2) AS product_revenue
       FROM order_product op
       JOIN orders o
         ON o.order_id = op.order_id
       JOIN product p
         ON p.product_id = op.product_id
-      LEFT JOIN customer c
-        ON c.customer_id = o.customer_id
-      LEFT JOIN address a
-        ON a.address_id = o.shipping_address_id
-       AND a.customer_id = o.customer_id
       WHERE o.status <> 'Cancelled'
-    ),
-    shipping_product_agg AS (
-      SELECT
-        shipping_method,
-        product_id,
-        product_name,
-        product_status,
-        SUM(quantity)::int AS total_units_sold,
-        ROUND(SUM(line_revenue)::numeric, 2) AS product_revenue
-      FROM order_line_revenue
+        AND (?::shipping_method_enum IS NULL OR o.shipping_method = ?::shipping_method_enum)
       GROUP BY
-        shipping_method,
-        product_id,
-        product_name,
-        product_status
+        o.shipping_method,
+        p.product_id,
+        p.name
+      HAVING SUM(op.quantity * op.price_at_purchase) > ?::numeric
     )
     SELECT
       shipping_method,
       product_id,
       product_name,
-      product_status,
-      total_units_sold,
+      orders_count,
+      units_sold,
       product_revenue,
-      ROUND(SUM(product_revenue) OVER (PARTITION BY shipping_method)::numeric, 2) AS shipping_total_revenue,
+      SUM(product_revenue) OVER (PARTITION BY shipping_method)::numeric(12, 2) AS shipping_total_revenue,
       ROUND(
         (product_revenue / NULLIF(SUM(product_revenue) OVER (PARTITION BY shipping_method), 0)) * 100,
         2
       ) AS revenue_share_pct,
       DENSE_RANK() OVER (
         PARTITION BY shipping_method
-        ORDER BY product_revenue DESC, total_units_sold DESC
+        ORDER BY product_revenue DESC, units_sold DESC
       )::int AS rank_in_shipping_method
-    FROM shipping_product_agg
+    FROM shipping_sales
     ORDER BY
       shipping_method,
       rank_in_shipping_method,
       product_name
     `,
+    [shippingMethod, shippingMethod, minRevenue],
   );
 
   return res.rows;
@@ -390,5 +382,5 @@ module.exports = {
   softDeleteCustomer,
   getCustomerProfile,
   listActiveCustomers,
-  getProductRevenueByShippingMethod,
+  getProductRevenueByShipping,
 };
