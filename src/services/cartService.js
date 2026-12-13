@@ -1,4 +1,4 @@
-const db = require("../db/knex");
+const db = require("../db");
 const cartRepository = require("../repositories/cartRepository");
 
 class ValidationError extends Error {
@@ -144,7 +144,14 @@ async function clearCart(customerId, trx) {
   return cartRepository.deleteAllCartItems(customerId, trx);
 }
 
+async function getAbandonedCartsReport({ days = 7, limit = 10 } = {}) {
+  assertPositiveInt(days, "days");
+  assertPositiveInt(limit, "limit");
+  return cartRepository.findAbandonedCartsReport({ days, limit });
+}
+
 module.exports = {
+  getAbandonedCartsReport,
   changeCartItemQuantity,
   removeFromCart,
   clearCart,
