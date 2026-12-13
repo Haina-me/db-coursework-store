@@ -86,6 +86,26 @@ class ProductRepository {
       return updateRes.rows[0];
     });
   }
+ 
+// Пошук товарів за назвою/описом (ILIKE) ILIKE це оператор пошуку за шаблоном у PostgreSQL, який працює без урахування регістру
+  async searchByQuery(query) {
+    const pattern = `%${query}%`; // створення шаблону для пошуку, який включає символи підстановки % перед і після запиту, щоб знайти товари, що містять цей запит у назві або описі
+
+    // Знайди та виведи активні товари (які не видалені), у яких шуканий текст зустрічається в назві або описі без урахування регістру, і відсортуй їх за ID від меншого до більшого
+    const sql = `
+      SELECT product_id, name, description, price, stock_quantity, deleted_at
+      FROM product
+      WHERE deleted_at IS NULL
+        AND (
+          name ILIKE ?
+          OR COALESCE(description, '') ILIKE ?
+        )
+      ORDER BY product_id ASC
+    `;
+
+    const res = await this.db.raw(sql, [pattern, pattern]);
+    return res.rows;
+  }
 }
 
 module.exports = ProductRepository;
