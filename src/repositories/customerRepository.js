@@ -247,9 +247,82 @@ async function softDeleteCustomer(customerId) {
   });
 }
 
+// Профіль активного клієнта з його активними адресами та картками
+
+async function getCustomerProfile(customerId) {
+  const res = await db.raw(
+    `
+    SELECT
+      c.customer_id,
+      c.name,
+      c.email,
+      c.phone,
+      a.address_id,
+      a.city,
+      a.street,
+      a.is_default AS is_default_address,
+      pd.payment_data_id,
+      pd.card_type,
+      pd.card_mask,
+      pd.expiration_date,
+      pd.is_default AS is_default_payment
+    FROM customer c
+    LEFT JOIN address a
+      ON a.customer_id = c.customer_id
+     AND a.deleted_at IS NULL
+    LEFT JOIN payment_data pd
+      ON pd.customer_id = c.customer_id
+     AND pd.deleted_at IS NULL
+    WHERE c.customer_id = ?
+      AND c.deleted_at IS NULL
+    ORDER BY
+      a.is_default DESC NULLS LAST,
+      a.address_id ASC NULLS LAST,
+      pd.is_default DESC NULLS LAST,
+      pd.payment_data_id ASC NULLS LAST
+    `,
+    [customerId],
+  );
+
+  return res.rows;
+}
+
+// Список активних клієнтів із фільтрацією за містом (активна адреса) та пагінацією
+
+async function listActiveCustomers({ city = null, limit = 10, offset = 0 }) {
+  const res = await db.raw(
+    `
+    SELECT
+      c.customer_id,
+      c.name,
+      c.email,
+      c.phone
+    FROM customer c
+    WHERE c.deleted_at IS NULL
+      AND (
+        ?::text IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM address a
+          WHERE a.customer_id = c.customer_id
+            AND a.deleted_at IS NULL
+            AND a.city ILIKE ?
+        )
+      )
+    ORDER BY c.customer_id ASC
+    LIMIT ? OFFSET ?
+    `,
+    [city, city, limit, offset],
+  );
+
+  return res.rows;
+}
+
 module.exports = {
   registerCustomer,
   setDefaultAddress,
   setDefaultPayment,
   softDeleteCustomer,
+  getCustomerProfile,
+  listActiveCustomers,
 };
