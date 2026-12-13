@@ -5,10 +5,8 @@ const {
   addCartItem,
   createOrder,
   daysAgo,
-} = require("../../helpers/factories");
-const {
-  getAbandonedCartsReport,
-} = require("../../../src/services/cartService");
+} = require("../helpers/factories");
+const { getAbandonedCartsReport } = require("../../src/services/cartService");
 
 beforeEach(resetDb);
 afterAll(() => db.destroy());

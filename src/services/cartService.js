@@ -1,4 +1,4 @@
-const db = require("../db");
+const db = require("../db/knex");
 const cartRepository = require("../repositories/cartRepository");
 
 class ValidationError extends Error {
