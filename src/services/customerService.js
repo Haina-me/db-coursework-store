@@ -168,7 +168,7 @@ async function getCustomerProfile(customerId) {
   const rows = await customerRepository.getCustomerProfile(validCustomerId);
 
   if (!rows || rows.length === 0) {
-    throw createHttpError(404, "Активного клієнта не знайдено");
+    throw createAppError(404, "Активного клієнта не знайдено");
   }
 
   const first = rows[0];
@@ -218,7 +218,7 @@ async function listActiveCustomers({
 
   const parsedLimit = Number(limit);
   if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
-    throw createHttpError(
+    throw createAppError(
       400,
       "Параметр limit має бути цілим числом від 1 до 100",
     );
@@ -226,7 +226,7 @@ async function listActiveCustomers({
 
   const parsedOffset = Number(offset);
   if (!Number.isInteger(parsedOffset) || parsedOffset < 0) {
-    throw createHttpError(400, "Параметр offset має бути цілим числом >= 0");
+    throw createAppError(400, "Параметр offset має бути цілим числом >= 0");
   }
 
   return customerRepository.listActiveCustomers({
