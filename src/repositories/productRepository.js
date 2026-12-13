@@ -76,8 +76,7 @@ class ProductRepository {
 
       const updateSql = `
         UPDATE product
-        SET price = ?::numeric(12, 2),
-            stock_quantity = ?::integer
+        SET price = ?::numeric(12, 2), stock_quantity = ?::integer
         WHERE product_id = ? AND deleted_at IS NULL
         RETURNING product_id, name, description, price, stock_quantity, deleted_at
       `; //задай нові значення (онови) в колонку price запиши передане значення, приведене до точного десяткового числа з максимум 12 цифрами всього і 2 знаками після коми і в колонку stock_quantity запиши передане значення, приведене до цілого числа
@@ -95,8 +94,7 @@ class ProductRepository {
     const sql = `
       SELECT product_id, name, description, price, stock_quantity, deleted_at
       FROM product
-      WHERE deleted_at IS NULL
-        AND ( name ILIKE ? OR COALESCE(description, '') ILIKE ?)
+      WHERE deleted_at IS NULL AND ( name ILIKE ? OR COALESCE(description, '') ILIKE ?)
       ORDER BY product_id ASC
     `;
 
@@ -162,6 +160,38 @@ class ProductRepository {
     );
     return res.rows.length > 0;
   }
+
+  // Топ товарів за виручкою та їхня частка в загальних продажах (CTE + RANK()/ROW_NUMBER() + SUM() OVER)
+  async getTopProductsByRevenue(limit = 10, trx = this.db) {
+    const res = await trx.raw(
+      // початок СТЕ
+      `WITH product_revenue AS (
+      SELECT p.product_id, p.name, SUM(op.quantity * op.price_at_purchase) AS revenue
+      FROM product p
+      JOIN order_product op ON op.product_id = p.product_id
+      JOIN orders o ON o.order_id = op.order_id
+      WHERE o.status <> 'Cancelled'
+      GROUP BY p.product_id, p.name
+      )
+      SELECT 
+      -- віконна функція 
+      RANK() OVER (ORDER BY revenue DESC) AS rank_by_revenue,
+      product_id, name, revenue,
+      ROUND( revenue * 100.0 / NULLIF(SUM(revenue) OVER (), 0), 2) AS share_pct
+      FROM product_revenue
+      ORDER BY rank_by_revenue ASC, product_id ASC
+      LIMIT ?`, 
+      [limit]
+    );
+     // Перетворюємо рядки з бази на об'єкти з потрібними типами даних (числа, рядки)
+    return res.rows.map((row) => ({
+      rank_by_revenue: Number(row.rank_by_revenue),
+      product_id: Number(row.product_id),
+      name: row.name,
+      revenue: Number(row.revenue),
+      share_pct: Number(row.share_pct),
+    }));
   }
+}
 
 module.exports = ProductRepository;
