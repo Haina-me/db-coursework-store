@@ -96,16 +96,32 @@ class ProductRepository {
       SELECT product_id, name, description, price, stock_quantity, deleted_at
       FROM product
       WHERE deleted_at IS NULL
-        AND (
-          name ILIKE ?
-          OR COALESCE(description, '') ILIKE ?
-        )
+        AND ( name ILIKE ? OR COALESCE(description, '') ILIKE ?)
       ORDER BY product_id ASC
     `;
 
     const res = await this.db.raw(sql, [pattern, pattern]);
     return res.rows;
   }
+
+  // Каталог активних товарів із фільтрацією за діапазоном цін, сортуванням та пагінацією
+  async findCatalog({
+      minPrice = 0,
+      maxPrice = 999999999,
+      limit = 10,
+      offset = 0,
+    } = {}) {
+      const sql = `
+        SELECT product_id, name, description, price, stock_quantity, deleted_at
+        FROM product
+        WHERE deleted_at IS NULL AND price >= ? AND price <= ?
+        ORDER BY product_id ASC
+        LIMIT ? OFFSET ?
+      `; // Вибираємо активні товари в потрібному ціновому діапазоні, сортуємо за ID за зростанням та повертаємо потрібну сторінку через LIMIT та OFFSET
+
+      const res = await this.db.raw(sql, [minPrice, maxPrice, limit, offset]);
+      return res.rows;
+    }
 }
 
 module.exports = ProductRepository;
