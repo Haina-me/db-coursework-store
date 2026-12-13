@@ -197,4 +197,71 @@ describe("Products - Update (блокування FOR UPDATE та race condition
     await expect(service.searchProducts(null)).rejects.toThrow(/VALIDATION_ERROR/);
     });
   });
+
+  // тестування фільтрації за ціною та пагінації
+  describe("Products Catalog (фільтрація за ціною та пагінація)", () => {
+  it("фільтрує активні товари за діапазоном цін і не повертає видалені", async () => {
+    const [cheap, mid, expensive, deleted] = await service.createProducts([
+      { name: "Мишка бездротова", price: 500, stock_quantity: 10 },
+      { name: "Навушники Studio", price: 2500, stock_quantity: 5 },
+      { name: "Ноутбук ProBook 15", price: 33000, stock_quantity: 3 },
+      { name: 'Монітор 24" (старий)', price: 4000, stock_quantity: 2 },
+    ]);
+
+    await db("product")
+      .where({ product_id: deleted.product_id })
+      .update({ deleted_at: db.fn.now() });
+
+    const items = await service.getCatalog({
+      minPrice: 500,
+      maxPrice: 10000,
+    });
+
+    expect(items.map((row) => row.name)).toEqual([
+      cheap.name,
+      mid.name,
+    ]);
+    expect(items.some((row) => row.product_id === expensive.product_id)).toBe(false);
+    expect(items.some((row) => row.product_id === deleted.product_id)).toBe(false);
+  });
+
+  it("коректно працює пагінація через limit та offset", async () => {
+    const created = await service.createProducts([
+      { name: "Товар 1", price: 1000, stock_quantity: 5 },
+      { name: "Товар 2", price: 2000, stock_quantity: 5 },
+      { name: "Товар 3", price: 3000, stock_quantity: 5 },
+      { name: "Товар 4", price: 4000, stock_quantity: 5 },
+    ]);
+
+    // Сортування за product_id ASC: беремо 2 сторінку по 2 товари (індекси 2 і 3)
+    const page2 = await service.getCatalog({
+      limit: 2,
+      offset: 2,
+    });
+
+    expect(page2).toHaveLength(2);
+    expect(page2.map((row) => row.name)).toEqual([
+      created[2].name,
+      created[3].name,
+    ]);
+  });
+
+  it("відхиляє некоректний діапазон цін або параметри пагінації", async () => {
+    await expect(
+      service.getCatalog({ minPrice: 5000, maxPrice: 1000 })
+    ).rejects.toThrow(/VALIDATION_ERROR/);
+
+    await expect(
+      service.getCatalog({ minPrice: -10 })
+    ).rejects.toThrow(/VALIDATION_ERROR/);
+
+    await expect(
+      service.getCatalog({ limit: 0 })
+    ).rejects.toThrow(/VALIDATION_ERROR/);
+
+    await expect(
+      service.getCatalog({ offset: -1 })
+    ).rejects.toThrow(/VALIDATION_ERROR/);
+  });
+});
 });
