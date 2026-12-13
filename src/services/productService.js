@@ -118,6 +118,46 @@ async updateProduct(productId, patch = {}) {
 
     return this.repo.searchByQuery(query.trim());
   }
+
+  // Фільтрація товарів по цінам
+  async getCatalog(options = {}) {
+    if (options === null || typeof options !== "object" || Array.isArray(options)) {
+      throw new Error("VALIDATION_ERROR: параметри каталогу мають бути об'єктом");
+    }
+
+    const minPrice = options.minPrice ?? 0;
+    const maxPrice = options.maxPrice ?? 999999999;
+    const limit = options.limit ?? 10;
+    const offset = options.offset ?? 0;
+
+    if (typeof minPrice !== "number" || !Number.isFinite(minPrice) || minPrice < 0) {
+      throw new Error("VALIDATION_ERROR: minPrice має бути невід'ємним числом");
+    }
+
+    if (typeof maxPrice !== "number" || !Number.isFinite(maxPrice) || maxPrice < 0) {
+      throw new Error("VALIDATION_ERROR: maxPrice має бути невід'ємним числом");
+    }
+
+    if (minPrice > maxPrice) {
+      throw new Error("VALIDATION_ERROR: minPrice не може бути більшим за maxPrice");
+    }
+
+    if (!Number.isInteger(limit) || limit <= 0 || limit > 100) {
+      throw new Error("VALIDATION_ERROR: limit має бути цілим числом від 1 до 100");
+    }
+
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw new Error("VALIDATION_ERROR: offset має бути цілим числом >= 0");
+    }
+
+    return this.repo.findCatalog({
+      minPrice,
+      maxPrice,
+      limit,
+      offset,
+    });
+  }
 }    
+
 
 module.exports = ProductService;
