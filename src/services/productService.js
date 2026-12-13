@@ -182,6 +182,16 @@ async updateProduct(productId, patch = {}) {
       return { mode: "hard", deletedId: productId };
     });
   }
+
+  // СТЕ
+  async getTopProductsByRevenue(limit = 10) {
+    // Перевіряємо, що limit це ціле додатне число в розумних межах
+    if (!Number.isInteger(limit) || limit <= 0 || limit > 100) {
+      throw new Error("VALIDATION_ERROR: некоректний limit для аналітики");
+    }
+
+    return this.repo.getTopProductsByRevenue(limit);
+  }
 }    
 
 
