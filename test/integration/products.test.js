@@ -264,4 +264,96 @@ describe("Products - Update (блокування FOR UPDATE та race condition
     ).rejects.toThrow(/VALIDATION_ERROR/);
   });
 });
+// тести на хард та софт видалення товарів
+describe("Products Delete (soft/hard)", () => {
+  it("робить soft delete, якщо товар є в замовленнях", async () => {
+    const [product] = await service.createProducts([
+      { name: "Тестовий товар у замовленні", price: 1000, stock_quantity: 5 },
+    ]);
+
+    const [customer] = await db("customer")
+      .insert({
+        name: "Тестовий Покупець",
+        email: `test_${Date.now()}@example.com`,
+        password_hash: "hashed_password_123",
+        phone: "+380501234567",
+      })
+      .returning("*");
+
+    const [addr] = await db("address")
+      .insert({
+        customer_id: customer.customer_id,
+        street: "Хрещатик, 1",
+        city: "Київ",
+        is_default: true,
+      })
+      .returning("*");
+
+    const [payment] = await db("payment_data")
+      .insert({
+        customer_id: customer.customer_id,
+        card_type: "Visa",
+        card_mask: "**** **** **** 1234",
+        expiration_date: "12/28",
+        is_default: true,
+      })
+      .returning("*");
+
+    const [order] = await db("orders")
+      .insert({
+        customer_id: customer.customer_id,
+        payment_data_id: payment.payment_data_id,
+        shipping_address_id: addr.address_id,
+        shipping_method: "Нова Пошта",
+      })
+      .returning("*");
+
+    await db("order_product").insert({
+      order_id: order.order_id,
+      product_id: product.product_id,
+      quantity: 1,
+      price_at_purchase: 1000,
+    });
+
+    const res = await service.deleteProduct(product.product_id);
+
+    expect(res.mode).toBe("soft");
+    expect(res.product.deleted_at).not.toBeNull();
+  });
+
+  it("робить hard delete та чистить кошики, якщо замовлень немає", async () => {
+    const [product] = await service.createProducts([
+      { name: "Тестовий товар без замовлень", price: 500, stock_quantity: 3 },
+    ]);
+
+    const [customer] = await db("customer")
+      .insert({
+        name: "Покупець з кошиком",
+        email: `cart_${Date.now()}@example.com`,
+        password_hash: "hashed_password_123",
+        phone: "+380671234567",
+      })
+      .returning("*");
+
+    await db("cart_item").insert({
+      customer_id: customer.customer_id,
+      product_id: product.product_id,
+      quantity: 2,
+    });
+
+    const res = await service.deleteProduct(product.product_id);
+
+    expect(res.mode).toBe("hard");
+
+    const deletedCartRows = await db("cart_item").where({
+      product_id: product.product_id,
+    });
+    expect(deletedCartRows).toHaveLength(0);
+
+    const deletedProduct = await db("product")
+      .where({ product_id: product.product_id })
+      .first();
+    expect(deletedProduct).toBeUndefined();
+  });
+});
 });
