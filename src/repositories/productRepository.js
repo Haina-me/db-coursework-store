@@ -122,6 +122,46 @@ class ProductRepository {
       const res = await this.db.raw(sql, [minPrice, maxPrice, limit, offset]);
       return res.rows;
     }
-}
+
+    // Soft delete Рядок залишається в таблиці, але для нього ставиться позначка, що він видалений, щоб його не враховувати в запитах. Це дозволяє зберігати історію та відновлювати дані при потребі.
+    // Hard delete Рядок повністю назавжди стирається з таблиці командою DELETE FROM. З плюсів це те, що не залишається непотребу у в таблицях, простіші запити (не треба фільтрувати deleted_at IS NULL). Але відновити без бекапу вже не вийде, а якщо на запис посилаються інші таблиці, база може заблокувати видалення через FK або порушити цілісність даних
+    // Перевіряє, чи є товар хоча б в одному замовленні
+  async hasOrders(productId, trx = this.db) {
+    const res = await trx.raw(
+      `SELECT 1 FROM order_product WHERE product_id = ? LIMIT 1`,
+      [productId]
+    );
+    return res.rows.length > 0;
+  }
+
+  // Soft delete: позначає товар видаленим через deleted_at
+  async softDelete(productId, trx = this.db) {
+    const res = await trx.raw(
+      `
+      UPDATE product
+      SET deleted_at = NOW()
+      WHERE product_id = ? AND deleted_at IS NULL
+      RETURNING product_id, name, description, price, stock_quantity, deleted_at
+      `,
+      [productId]
+    );
+    return res.rows[0] || null;
+  }
+
+  // Hard delete: прибирає товар з кошиків і видаляє сам запис з product
+  async hardDelete(productId, trx = this.db) {
+    await trx.raw(`DELETE FROM cart_item WHERE product_id = ?`, [productId]);
+
+    const res = await trx.raw(
+      `
+      DELETE FROM product
+      WHERE product_id = ?
+      RETURNING product_id
+      `,
+      [productId]
+    );
+    return res.rows.length > 0;
+  }
+  }
 
 module.exports = ProductRepository;
