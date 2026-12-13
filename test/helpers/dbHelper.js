@@ -13,8 +13,8 @@ async function resetDatabase() {
 
   seq = 0;
   await db.raw(`
-    TRUNCATE TABLE order_product, orders, payment_data, address, product, customer
-    RESTART IDENTITY CASCADE
+    truncate table order_product, orders, payment_data, address, product, customer
+    restart identity cascade
   `);
 }
 
