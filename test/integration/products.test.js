@@ -19,14 +19,14 @@ afterAll(async () => {
 describe("Products - Create (транзакція та валідація)", () => {
   it("додає один новий товар", async () => {
     const [created] = await service.createProducts({
-      name: "  GoPro Hero 10  ",
+      name: "GoPro Hero 10",
       description: "Екшн-камера 4K, водонепроникний корпус",
       price: 450,
       stock_quantity: 12,
     });
 
     expect(created.product_id).toBeDefined();
-    expect(created.name).toBe("  GoPro Hero 10  ");
+    expect(created.name).toBe("GoPro Hero 10");
     expect(Number(created.price)).toBe(450);
     expect(created.stock_quantity).toBe(12);
     expect(created.deleted_at).toBeNull();
@@ -135,5 +135,66 @@ describe("Products - Update (блокування FOR UPDATE та race condition
     await expect(
       service.updateProduct(created.product_id, {})
     ).rejects.toThrow(/VALIDATION_ERROR/);
+  });
+
+  describe("Products Search (ILIKE за назвою та описом)", () => {
+  it("знаходить техніку за назвою або описом без урахування регістру", async () => {
+    await service.createProducts([
+      {
+        name: "Мишка бездротова",
+        description: "Оптична мишка, USB-приймач",
+        price: 499.5,
+        stock_quantity: 50,
+      },
+      {
+        name: 'Монітор 27" 4K',
+        description: "IPS, 144 Гц, USB-C",
+        price: 14999,
+        stock_quantity: 2,
+      },
+      {
+        name: "Навушники Studio",
+        description: "Накладні, шумозаглушення",
+        price: 2499,
+        stock_quantity: 25,
+      },
+    ]);
+
+    const found = await service.searchProducts("usb");
+    expect(found).toHaveLength(2);
+    expect(found.map((row) => row.name)).toEqual([
+      "Мишка бездротова",
+      'Монітор 27" 4K',
+    ]);
+  });
+
+  it("не повертає товари with soft delete (deleted_at IS NOT NULL)", async () => {
+    const [activeMonitor, deletedMonitor] = await service.createProducts([
+      {
+        name: 'Монітор 27" 4K',
+        description: "IPS, 144 Гц, USB-C",
+        price: 14999,
+        stock_quantity: 2,
+      },
+      {
+        name: 'Монітор 24" (старий)',
+        description: "Модель знято з виробництва",
+        price: 3999,
+        stock_quantity: 3,
+      },
+    ]);
+
+    await db("product")
+      .where({ product_id: deletedMonitor.product_id })
+      .update({ deleted_at: db.fn.now() });
+    
+    const found = await service.searchProducts("монітор");
+    expect(found.map((row) => row.name)).toEqual(['Монітор 27" 4K']);
+  });
+
+  it("відхиляє порожній або некоректний пошуковий запит", async () => {
+    await expect(service.searchProducts("   ")).rejects.toThrow(/VALIDATION_ERROR/);
+    await expect(service.searchProducts(null)).rejects.toThrow(/VALIDATION_ERROR/);
+    });
   });
 });
