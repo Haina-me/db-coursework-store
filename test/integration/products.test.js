@@ -335,4 +335,107 @@ describe("Products Delete (soft/hard)", () => {
     expect(res.product.deleted_at).not.toBeNull();
   });
  });
+
+ // тест СТЕ
+ describe("Products Analytics (Top revenue & share)", () => {
+  it("рахує рейтинг товарів за виручкою та їхню частку в загальних продажах", async () => {
+    const [p1, p2] = await service.createProducts([
+      { name: "Аналітика: товар 1", price: 2000, stock_quantity: 10 },
+      { name: "Аналітика: товар 2", price: 500, stock_quantity: 10 },
+    ]);
+
+    const [customer] = await db("customer")
+      .insert({
+        name: "Аналітичний Покупець",
+        email: `analytics_${Date.now()}@example.com`,
+        password_hash: "hashed_password_123",
+        phone: "+380501112233",
+      })
+      .returning("*");
+
+    const [addr] = await db("address")
+      .insert({
+        customer_id: customer.customer_id,
+        street: "Хрещатик, 10",
+        city: "Київ",
+        is_default: true,
+      })
+      .returning("*");
+
+    const [payment] = await db("payment_data")
+      .insert({
+        customer_id: customer.customer_id,
+        card_type: "Visa",
+        card_mask: "**** **** **** 4242",
+        expiration_date: "12/29",
+        is_default: true,
+      })
+      .returning("*");
+
+    const enumRow = await db
+      .raw(
+        `
+        SELECT e.enumlabel
+        FROM pg_enum e
+        JOIN pg_type t ON e.enumtypid = t.oid
+        WHERE t.typname = 'shipping_method_enum'
+        LIMIT 1
+        `
+      )
+      .then((r) => r.rows[0]);
+
+    const shippingMethod = enumRow ? enumRow.enumlabel : "Самовивіз";
+
+    const [order] = await db("orders")
+      .insert({
+        customer_id: customer.customer_id,
+        payment_data_id: payment.payment_data_id,
+        shipping_address_id: addr.address_id,
+        shipping_method: shippingMethod,
+      })
+      .returning("*");
+
+    await db("order_product").insert([
+      {
+        order_id: order.order_id,
+        product_id: p1.product_id,
+        quantity: 2,
+        price_at_purchase: 2000,
+      },
+      {
+        order_id: order.order_id,
+        product_id: p2.product_id,
+        quantity: 2,
+        price_at_purchase: 500,
+      },
+    ]);
+
+    const top = await service.getTopProductsByRevenue(100);
+
+    const row1 = top.find((item) => item.product_id === p1.product_id);
+    const row2 = top.find((item) => item.product_id === p2.product_id);
+
+    expect(row1).toBeDefined();
+    expect(row2).toBeDefined();
+    expect(row1.revenue).toBe(4000);
+    expect(row2.revenue).toBe(1000);
+    expect(row1.rank_by_revenue).toBeLessThan(row2.rank_by_revenue);
+    expect(row1.share_pct).toBeGreaterThan(row2.share_pct);
+    expect(typeof row1.share_pct).toBe("number");
+  });
+
+  it("обмежує кількість рядків згідно з параметром limit", async () => {
+    const limited = await service.getTopProductsByRevenue(1);
+    expect(limited.length).toBeLessThanOrEqual(1);
+  });
+
+  it("відхиляє некоректний limit", async () => {
+    await expect(service.getTopProductsByRevenue(0)).rejects.toThrow(
+      /VALIDATION_ERROR/
+    );
+    await expect(service.getTopProductsByRevenue(-5)).rejects.toThrow(
+      /VALIDATION_ERROR/
+    );
+  });
+});
 });
