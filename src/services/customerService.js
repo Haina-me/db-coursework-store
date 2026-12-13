@@ -21,6 +21,14 @@ function hashPassword(plainPassword) {
   return `${salt}:${derived}`;
 }
 
+function parsePositiveInt(value, fieldName) {
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) {
+    throw createAppError(400, `${fieldName} must be a positive integer`);
+  }
+  return num;
+}
+
 function validateCustomerInput({ name, email, password, phone }) {
   const cleanName = typeof name === "string" ? name.trim() : "";
   const cleanEmail =
@@ -116,6 +124,30 @@ async function registerCustomer(payload) {
   return created;
 }
 
+async function setDefaultAddress(customerId, addressId) {
+  const cid = parsePositiveInt(customerId, "customerId");
+  const aid = parsePositiveInt(addressId, "addressId");
+
+  const updated = await customerRepository.setDefaultAddress(cid, aid);
+  if (!updated) {
+    throw createAppError(404, "Active customer address not found");
+  }
+  return updated;
+}
+
+async function setDefaultPayment(customerId, paymentDataId) {
+  const cid = parsePositiveInt(customerId, "customerId");
+  const pid = parsePositiveInt(paymentDataId, "paymentDataId");
+
+  const updated = await customerRepository.setDefaultPayment(cid, pid);
+  if (!updated) {
+    throw createAppError(404, "Active customer payment method not found");
+  }
+  return updated;
+}
+
 module.exports = {
   registerCustomer,
+  setDefaultAddress,
+  setDefaultPayment,
 };

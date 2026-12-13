@@ -76,6 +76,122 @@ async function registerCustomer({
   });
 }
 
+// Зміна основної адреси (is_default = TRUE) в одній транзакції з FOR UPDATE
+
+async function setDefaultAddress(customerId, addressId) {
+  return db.transaction(async (trx) => {
+    await trx.raw(
+      `
+      SELECT address_id
+      FROM address
+      WHERE customer_id = ?
+        AND deleted_at IS NULL
+      FOR UPDATE
+      `,
+      [customerId],
+    );
+
+    const targetRes = await trx.raw(
+      `
+      SELECT address_id
+      FROM address
+      WHERE address_id = ?
+        AND customer_id = ?
+        AND deleted_at IS NULL
+      `,
+      [addressId, customerId],
+    );
+
+    if (!targetRes.rows[0]) {
+      return null;
+    }
+
+    await trx.raw(
+      `
+      UPDATE address
+      SET is_default = FALSE
+      WHERE customer_id = ?
+        AND deleted_at IS NULL
+        AND is_default = TRUE
+      `,
+      [customerId],
+    );
+
+    const updatedRes = await trx.raw(
+      `
+      UPDATE address
+      SET is_default = TRUE
+      WHERE address_id = ?
+        AND customer_id = ?
+        AND deleted_at IS NULL
+      RETURNING address_id, customer_id, city, street, is_default
+      `,
+      [addressId, customerId],
+    );
+
+    return updatedRes.rows[0] || null;
+  });
+}
+
+// Зміна основної картки (is_default = TRUE) в одній транзакції з FOR UPDATE
+
+async function setDefaultPayment(customerId, paymentDataId) {
+  return db.transaction(async (trx) => {
+    await trx.raw(
+      `
+      SELECT payment_data_id
+      FROM payment_data
+      WHERE customer_id = ?
+        AND deleted_at IS NULL
+      FOR UPDATE
+      `,
+      [customerId],
+    );
+
+    const targetRes = await trx.raw(
+      `
+      SELECT payment_data_id
+      FROM payment_data
+      WHERE payment_data_id = ?
+        AND customer_id = ?
+        AND deleted_at IS NULL
+      `,
+      [paymentDataId, customerId],
+    );
+
+    if (!targetRes.rows[0]) {
+      return null;
+    }
+
+    await trx.raw(
+      `
+      UPDATE payment_data
+      SET is_default = FALSE
+      WHERE customer_id = ?
+        AND deleted_at IS NULL
+        AND is_default = TRUE
+      `,
+      [customerId],
+    );
+
+    const updatedRes = await trx.raw(
+      `
+      UPDATE payment_data
+      SET is_default = TRUE
+      WHERE payment_data_id = ?
+        AND customer_id = ?
+        AND deleted_at IS NULL
+      RETURNING payment_data_id, customer_id, card_type, card_mask, expiration_date, is_default
+      `,
+      [paymentDataId, customerId],
+    );
+
+    return updatedRes.rows[0] || null;
+  });
+}
+
 module.exports = {
   registerCustomer,
+  setDefaultAddress,
+  setDefaultPayment,
 };
