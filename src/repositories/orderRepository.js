@@ -1,22 +1,41 @@
 'use strict';
 
-//дістати активний метод оплати клієнта
+const ORDER_COLUMNS = [
+    'order_id',
+    'customer_id',
+    'payment_data_id',
+    'shipping_address_id',
+    'shipping_method',
+    'order_date',
+    'status',
+];
+
+const ORDER_PRODUCT_COLUMNS = [
+    'order_id',
+    'product_id',
+    'quantity',
+    'price_at_purchase',
+];
+
+// дістати активний метод оплати клієнта
 async function findActivePaymentData(trx, paymentDataId, customerId) {
     return trx('payment_data')
+        .select('payment_data_id')
         .where({ payment_data_id: paymentDataId, customer_id: customerId })
         .whereNull('deleted_at')
         .first();
 }
 
-//дістати активну адресу клієнта 
+// дістати активну адресу клієнта
 async function findActiveAddress(trx, addressId, customerId) {
     return trx('address')
+        .select('address_id')
         .where({ address_id: addressId, customer_id: customerId })
         .whereNull('deleted_at')
         .first();
 }
 
-//дістати товари в кошику клієнта
+// дістати товари в кошику клієнта
 async function findCartItems(trx, customerId) {
     return trx('cart_item')
         .select('product_id', 'quantity')
@@ -25,7 +44,7 @@ async function findCartItems(trx, customerId) {
         .forUpdate();
 }
 
-//дістати товари з блокуванням рядків 
+// дістати товари з блокуванням рядків
 async function lockProductsByIds(trx, productIds) {
     return trx('product')
         .select('product_id', 'name', 'price', 'stock_quantity', 'deleted_at')
@@ -34,15 +53,19 @@ async function lockProductsByIds(trx, productIds) {
         .forUpdate();
 }
 
-//покласти нове замовлення
+// покласти нове замовлення
 async function insertOrder(trx, orderData) {
-    const [order] = await trx('orders').insert(orderData).returning('*');
+    const [order] = await trx('orders')
+        .insert(orderData)
+        .returning(ORDER_COLUMNS);
     return order;
 }
 
-//покласти товари замовлення
+// покласти товари замовлення
 async function insertOrderProducts(trx, orderProducts) {
-    return trx('order_product').insert(orderProducts).returning('*');
+    return trx('order_product')
+        .insert(orderProducts)
+        .returning(ORDER_PRODUCT_COLUMNS);
 }
 
 // списати товари зі складу
@@ -52,14 +75,18 @@ async function decrementStock(trx, productId, quantity) {
         .decrement('stock_quantity', quantity);
 }
 
-// очистити кошик клієнта
-async function clearCart(trx, customerId) {
-    return trx('cart_item').where({ customer_id: customerId }).del();
+// очистити з кошика клієнта лише замовлені товари
+async function clearCart(trx, customerId, productIds) {
+    return trx('cart_item')
+        .where({ customer_id: customerId })
+        .whereIn('product_id', productIds)
+        .del();
 }
 
 // дістати замовлення з блокуванням рядка
 async function findOrderByIdForUpdate(trx, orderId) {
     return trx('orders')
+        .select(ORDER_COLUMNS)
         .where({ order_id: orderId })
         .forUpdate()
         .first();
@@ -73,23 +100,23 @@ async function findOrderProducts(trx, orderId) {
         .orderBy('product_id', 'asc');
 }
 
-// Оновлення статусу замовлення
+// оновлення статусу замовлення
 async function updateOrderStatus(trx, orderId, status) {
     const [order] = await trx('orders')
         .where({ order_id: orderId })
         .update({ status })
-        .returning('*');
+        .returning(ORDER_COLUMNS);
     return order;
 }
 
-// Повернення товарів на склад
+// повернення товарів на склад
 async function incrementStock(trx, productId, quantity) {
     return trx('product')
         .where({ product_id: productId })
         .increment('stock_quantity', quantity);
 }
 
-// Видалення позицій замовлення та самого замовлення
+// видалення позицій замовлення та самого замовлення
 async function deleteOrderProducts(trx, orderId) {
     return trx('order_product').where({ order_id: orderId }).del();
 }
@@ -98,7 +125,7 @@ async function deleteOrderById(trx, orderId) {
     return trx('orders').where({ order_id: orderId }).del();
 }
 
-//Список замовлень клієнта з фільтрацією за статусом, сортуванням та пагінацією (LIMIT/OFFSET)
+// список замовлень клієнта з фільтрацією за статусом, сортуванням та пагінацією (LIMIT/OFFSET)
 async function findByCustomerId(
     db,
     customerId,
@@ -107,7 +134,7 @@ async function findByCustomerId(
     const direction = String(sortDirection).toLowerCase() === 'asc' ? 'asc' : 'desc';
 
     const query = db('orders')
-        .select('*')
+        .select(ORDER_COLUMNS)
         .where('customer_id', customerId);
 
     if (status) {
@@ -121,7 +148,7 @@ async function findByCustomerId(
         .offset(offset);
 }
 
-// Деталі конкретного замовлення разом із позиціями та загальною сумою
+// деталі конкретного замовлення разом із позиціями та загальною сумою
 async function findDetailsById(db, orderId, { customerId } = {}) {
     const query = db('order_product as op')
         .join('orders as o', 'o.order_id', 'op.order_id')
@@ -149,20 +176,22 @@ async function findDetailsById(db, orderId, { customerId } = {}) {
     return query;
 }
 
-// Щомісячний дохід, кількість замовлень і унікальних товарів із накопичувальним підсумком
+// щомісячний дохід, кількість замовлень і унікальних товарів із накопичувальним підсумком
 async function getMonthlyStats(db, { statuses, minRevenue = 0 } = {}) {
     return db
         .with('monthly', (qb) => {
             qb.from('orders as o')
                 .leftJoin('order_product as op', 'op.order_id', 'o.order_id')
-                .leftJoin('product as p', 'p.product_id', 'op.product_id')
                 .select(
-                    db.raw("date_trunc('month', o.order_date) AS month"),
+                    db.raw('EXTRACT(YEAR FROM o.order_date) AS year'),
+                    db.raw('EXTRACT(MONTH FROM o.order_date) AS month'),
                     db.raw('COUNT(DISTINCT o.order_id) AS orders_count'),
-                    db.raw('COUNT(DISTINCT p.product_id) AS unique_products_count'),
+                    db.raw('COUNT(DISTINCT op.product_id) AS unique_products_count'),
                     db.raw('COALESCE(SUM(op.quantity * op.price_at_purchase), 0) AS revenue')
                 )
-                .groupByRaw('1')
+                .groupByRaw(
+                    'EXTRACT(YEAR FROM o.order_date), EXTRACT(MONTH FROM o.order_date)'
+                )
                 .havingRaw('COALESCE(SUM(op.quantity * op.price_at_purchase), 0) >= ?', [
                     minRevenue,
                 ]);
@@ -173,18 +202,21 @@ async function getMonthlyStats(db, { statuses, minRevenue = 0 } = {}) {
         })
         .from('monthly')
         .select(
-            db.raw("to_char(monthly.month, 'YYYY-MM') AS month"),
+            db.raw('monthly.year::int AS year'),
+            db.raw('monthly.month::int AS month'),
             db.raw('orders_count::int AS orders_count'),
             db.raw('unique_products_count::int AS unique_products_count'),
             'revenue',
-            db.raw('(SUM(orders_count) OVER (ORDER BY monthly.month))::int AS cumulative_orders'),
-            db.raw('SUM(revenue) OVER (ORDER BY monthly.month) AS cumulative_revenue')
+            db.raw(
+                '(SUM(orders_count) OVER (ORDER BY monthly.year, monthly.month))::int AS cumulative_orders'
+            ),
+            db.raw(
+                'SUM(revenue) OVER (ORDER BY monthly.year, monthly.month) AS cumulative_revenue'
+            )
         )
+        .orderBy('monthly.year', 'asc')
         .orderBy('monthly.month', 'asc');
 }
-
-
-
 
 module.exports = {
     findActivePaymentData,
@@ -203,8 +235,5 @@ module.exports = {
     deleteOrderProducts,
     deleteOrderById,
     findDetailsById,
-    getMonthlyStats
+    getMonthlyStats,
 };
-
-
-

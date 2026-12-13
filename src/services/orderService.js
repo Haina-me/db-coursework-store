@@ -84,7 +84,7 @@ async function createOrder({ customerId, paymentDataId, addressId, shippingMetho
             await orderRepository.decrementStock(trx, item.product_id, item.quantity);
         }
 
-        await orderRepository.clearCart(trx, customerId);
+        await orderRepository.clearCart(trx, customerId, productIds);
 
         return { ...order, products: orderProducts };
     });
@@ -257,6 +257,7 @@ async function getMonthlyAnalytics({
     });
 
     return rows.map((row) => ({
+        year: row.year,
         month: row.month,
         ordersCount: row.orders_count,
         uniqueProductsCount: row.unique_products_count,

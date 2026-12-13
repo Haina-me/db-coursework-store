@@ -1,6 +1,6 @@
 "use strict";
 
-const db = require("../../src/db");
+const db = require("../../src/db/knex");
 
 let seq = 0;
 
