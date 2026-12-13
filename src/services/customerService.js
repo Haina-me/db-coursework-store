@@ -243,4 +243,5 @@ module.exports = {
   softDeleteCustomer,
   getCustomerProfile,
   listActiveCustomers,
+  getProductRevenueByShippingMethod,
 };
