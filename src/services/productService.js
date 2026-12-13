@@ -109,6 +109,15 @@ async updateProduct(productId, patch = {}) {
 
     return this.repo.updateWithLock(productId, repoPatch);
   }
+
+  // Пошук товарів за назвою/описом (ILIKE)
+  async searchProducts(query) {
+    if (typeof query !== "string" || query.trim() === "") {
+      throw new Error("VALIDATION_ERROR: пошуковий запит не може бути порожнім");
+    }
+
+    return this.repo.searchByQuery(query.trim());
+  }
 }    
 
 module.exports = ProductService;
