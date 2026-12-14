@@ -4,7 +4,7 @@ const baseConfig = {
   client: "pg",
   connection: {
     host: process.env.DB_HOST || "localhost",
-    port: Number(process.env.DB_EXTERNAL_PORT || process.env.DB_PORT) || 5432,
+    port: Number(process.env.DB_EXTERNAL_PORT || process.env.DB_PORT) || 5433,
     user: process.env.DB_USER || process.env.POSTGRES_USER || "postgres",
     password:
       process.env.DB_PASSWORD || process.env.POSTGRES_PASSWORD || "password",
@@ -26,7 +26,7 @@ module.exports = {
     ...baseConfig,
     connection: {
       ...baseConfig.connection,
-      database: process.env.TEST_DB_NAME || "store_db_test",
+      database: process.env.TEST_DB_NAME || "store_test",
     },
   },
 };

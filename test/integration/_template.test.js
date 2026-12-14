@@ -4,13 +4,13 @@ const request = require("supertest");
 const app = require("../../src/app");
 const {
   db,
-  resetDatabase,
+  resetDb,
   createProduct,
   createCustomerWithDefaults,
 } = require("../helpers/dbHelper");
 
 beforeEach(async () => {
-  await resetDatabase();
+  await resetDb();
 });
 
 afterAll(async () => {

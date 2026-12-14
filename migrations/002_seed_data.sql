@@ -52,6 +52,8 @@ insert into order_product (order_id, product_id, quantity, price_at_purchase) va
 (5, 4, 1,  2499.00),
 (6, 2, 1,   499.50),
 (6, 4, 2,  2499.00),
+(6, 3, 1,  1299.00), 
+(6, 6, 1, 14999.00),  
 (7, 2, 3,   499.50),
 (7, 6, 2, 14999.00),
 (8, 3, 1,  1299.00),
@@ -61,4 +63,5 @@ insert into order_product (order_id, product_id, quantity, price_at_purchase) va
 insert into cart_item (customer_id, product_id, quantity, added_at) values
 (1, 4, 1, '2026-11-15 12:00:00'),
 (2, 1, 1, '2026-11-16 15:30:00'),
-(3, 2, 2, '2026-11-17 18:10:00');
+(3, 2, 2, '2026-11-17 18:10:00'),
+(2, 6, 3, '2026-10-18 11:00:00');
