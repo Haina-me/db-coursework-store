@@ -1,2 +1,2 @@
 -- для створення тестової бд
-CREATE DATABASE store_test;
+--CREATE DATABASE store_test;
