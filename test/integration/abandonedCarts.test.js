@@ -1,4 +1,4 @@
-const { db, resetDb } = require("../../helpers/db");
+const { db, resetDb } = require("../helpers/db");
 const {
   createCustomer,
   createProduct,
@@ -7,6 +7,7 @@ const {
   daysAgo,
 } = require("../helpers/factories");
 const { getAbandonedCartsReport } = require("../../src/services/cartService");
+
 
 beforeEach(resetDb);
 afterAll(() => db.destroy());
