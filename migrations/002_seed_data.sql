@@ -63,4 +63,5 @@ insert into order_product (order_id, product_id, quantity, price_at_purchase) va
 insert into cart_item (customer_id, product_id, quantity, added_at) values
 (1, 4, 1, '2026-11-15 12:00:00'),
 (2, 1, 1, '2026-11-16 15:30:00'),
-(3, 2, 2, '2026-11-17 18:10:00');
+(3, 2, 2, '2026-11-17 18:10:00'),
+(2, 6, 3, '2026-10-18 11:00:00');
