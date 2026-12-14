@@ -233,7 +233,7 @@ describe("Products - Update (блокування FOR UPDATE та race condition
       { name: "Товар 4", price: 4000, stock_quantity: 5 },
     ]);
 
-    // Сортування за product_id ASC: беремо 2 сторінку по 2 товари (індекси 2 і 3)
+    // Сортування за product_id ASC
     const page2 = await service.getCatalog({
       limit: 2,
       offset: 2,
