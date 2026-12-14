@@ -54,7 +54,7 @@ npm install
 Copy-Item .env.example
 ```
 
-[Дивитися <.env.example>](./.env.example)
+[Дивитися .env.example](./.env.example)
 
 1. **Налаштування бази даних**
     - Запустіть Docker Desktop і підніміть сервіси з docker-compose.yml
