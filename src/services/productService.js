@@ -4,13 +4,13 @@
 
 class ProductService {
   constructor(productRepository) {
-    this.repo = productRepository;  // this.repo = productRepository зберігає переданий репозиторій усередині самого створеного об'єкта (this) під ім'ям repo, щоб потім інші методи цього класу (наприклад, createProducts) могли використовувати його через this.repo.createMany(items)
+    this.repo = productRepository;  
   } 
-  // Перевіряємо один товар: назву, ціну (> 0) та залишок (ціле число >= 0)
+  
   validateItem(item) {
     if (!item || typeof item !== "object") {
       throw new Error("VALIDATION_ERROR: товар має бути об'єктом");
-    } // Перевіряємо, що item існує і є об'єктом (не null, не undefined, не рядок, не число)
+    } 
     
     if (typeof item.name !== "string" || item.name.trim() === "") {
       throw new Error("VALIDATION_ERROR: назва товару обов'язкова");
@@ -34,7 +34,6 @@ class ProductService {
     }
   }
 
-  // Приймає один товар або масив товарів, валідує(тобто перевіряє на коректність введених даних) та передає в репозиторій
   async createProducts(input) {
     const items = Array.isArray(input) ? input : [input];
     if (items.length === 0) {
@@ -44,8 +43,7 @@ class ProductService {
       this.validateItem(item);
     }
     return this.repo.createMany(items);
-  } // функція створення продукту через this.validateItem(item) шукає/ викликає метод для валідації validateItem, що прописан зверху. перевірки йдуть по порядку (чи об'єкт, чи є назва, чи ціна > 0, чи залишок — ціле число >= 0), якщо всі помилки пройдені то передає масив у this.repo.createMany(items);
-
+  } 
   // друга частина для оновлення ціни або поповнення/списання залишку з блокуванням
 async updateProduct(productId, patch = {}) {
     if (
@@ -110,7 +108,7 @@ async updateProduct(productId, patch = {}) {
     return this.repo.updateWithLock(productId, repoPatch);
   }
 
-  // Пошук товарів за назвою/описом (ILIKE)
+  // Пошук товарів за назвою/описом ILIKE
   async searchProducts(query) {
     if (typeof query !== "string" || query.trim() === "") {
       throw new Error("VALIDATION_ERROR: пошуковий запит не може бути порожнім");
@@ -185,7 +183,6 @@ async updateProduct(productId, patch = {}) {
 
   // СТЕ
   async getTopProductsByRevenue(limit = 10) {
-    // Перевіряємо, що limit це ціле додатне число в розумних межах
     if (!Number.isInteger(limit) || limit <= 0 || limit > 100) {
       throw new Error("VALIDATION_ERROR: некоректний limit для аналітики");
     }
