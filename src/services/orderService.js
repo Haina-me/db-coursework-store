@@ -13,6 +13,9 @@ const ALLOWED_TRANSITIONS = {
 
 const DELETABLE_STATUSES = ['Pending', 'Cancelled'];
 
+const ALLOWED_SHIPPING_METHODS = ['Нова Пошта', 'Укрпошта', 'Самовивіз', "Кур'єр"];
+
+
 // Повернення товарів на склад для скасованого замовлення
 async function restoreStock(trx, orderId) {
     const items = await orderRepository.findOrderProducts(trx, orderId);
@@ -25,6 +28,14 @@ async function restoreStock(trx, orderId) {
 async function createOrder({ customerId, paymentDataId, addressId, shippingMethod }) {
     if (!customerId || !paymentDataId || !addressId || !shippingMethod) {
         throw new Error('Не вказано обовʼязкові дані для оформлення замовлення');
+    }
+
+    if (!customerId || !paymentDataId || !addressId || !shippingMethod) {
+        throw new Error('Не вказано обовʼязкові дані для оформлення замовлення');
+    }
+
+    if (!ALLOWED_SHIPPING_METHODS.includes(shippingMethod)) {
+        throw new Error(`Невідомий спосіб доставки: ${shippingMethod}`);
     }
 
     return db.transaction(async (trx) => {
