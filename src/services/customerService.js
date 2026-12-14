@@ -2,11 +2,13 @@
 
 const crypto = require("crypto");
 const customerRepository = require("../repositories/customerRepository");
+const {
+  isValidEmail,
+  isValidCardMask,
+  isValidExpirationDate,
+} = require("../utils/validators");
 
-const EMAIL_REGEX = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
 const PHONE_REGEX = /^\+?[0-9]{10,15}$/;
-const CARD_MASK_REGEX = /^\*{4} \*{4} \*{4} [0-9]{4}$/;
-const EXPIRATION_REGEX = /^(0[1-9]|1[0-2])\/[0-9]{2}$/;
 const ALLOWED_CARD_TYPES = new Set(["Visa", "Mastercard"]);
 const ALLOWED_SHIPPING_METHODS = new Set([
   "Нова Пошта",
@@ -45,7 +47,7 @@ function validateCustomerInput({ name, email, password, phone }) {
   if (cleanName.length < 2 || cleanName.length > 255) {
     throw createAppError(400, "Ім'я має бути довжиною від 2 до 255 символів");
   }
-  if (!EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 255) {
+  if (!isValidEmail(cleanEmail) || cleanEmail.length > 255) {
     throw createAppError(400, "Невірний формат email");
   }
   if (plainPassword.length < 8) {
@@ -102,13 +104,13 @@ function normalizeOptionalPayment(payment) {
   if (!ALLOWED_CARD_TYPES.has(cardType)) {
     throw createAppError(400, "Непідтримуваний тип картки");
   }
-  if (!CARD_MASK_REGEX.test(cardMask)) {
+  if (!isValidCardMask(cardMask)) {
     throw createAppError(
       400,
       "Маска картки має відповідати формату '**** **** **** 1234'",
     );
   }
-  if (!EXPIRATION_REGEX.test(expirationDate)) {
+  if (!isValidExpirationDate(expirationDate)) {
     throw createAppError(
       400,
       "Дата закінчення має відповідати формату 'MM/YY'",

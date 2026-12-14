@@ -29,11 +29,9 @@
 ### **Технологічний стек**
 
 - **Мова програмування:** JavaScript 24.7.0
-- **Фреймворк:**
 - **База даних:** PostgreSQl 19
 - **ORM:** Knex.js 3.3.0
-- **Аутентифікація:** 
-- **Тести:** 
+- **Тести:** Jest 30.5.2
 - **Контейнеризація:** Docker + Docker Compose
 
 ### **Інструкції з налаштування**
@@ -41,8 +39,8 @@
 1. **Клонування репозиторію:**
 
 ```bash
-git clone <repository_url>
-cd course-work
+git clone https://github.com/Haina-me/db-coursework-store.git
+cd db-coursework-store
 ```
 
 2. **Встановлення залежностей**
@@ -52,17 +50,38 @@ npm install
 ```
 3. **Налаштування середовища**
 
-[Дивитися <назва файлу>](./)
+```bash
+Copy-Item .env.example
+```
 
-4. **Налаштування бази даних**
+[Дивитися .env.example](./.env.example)
+
+1. **Налаштування бази даних**
+    - Запустіть Docker Desktop і підніміть сервіси з docker-compose.yml
+      ```bash
+      docker compose up -d
+      docker compose ps
+      ```
+    
+    - Створіть тестову базу даних усередині контейнера та застосуйте початкову схему
+      ```bash
+      Get-Content test\helpers\test-db.sql | docker exec -i store_db psql -U postgres
+      Get-Content migrations\001_initial_schema.sql | docker exec -i store_db psql -U postgres -d store_test
+      ```
+
+    - За потреби завантажте тестові дані
+      ```bash
+      Get-Content migrations\002_seed_data.sql | docker exec -i store_db psql -U postgres -d store_test
+      ```
 
 ### **Запуск програми**
 
-- **Режим розробки**
+- **Запуск застосунку**
 
 ```bash
-npm run dev
+npm start
 ```
+
 ### **Виконання тестів**
 
 - **Виконання всіх тестів:**
@@ -85,47 +104,58 @@ db-coursework-store/
 ├── migrations/
 │   ├── .gitkeep
 │   ├── 001_initial_schema.sgl
-│   ├── 002_seed_data.sgl
-│   ├── 
-│   ├── 
-│   ├── 
-│   ├── 
-│   └── 
+│   └── 002_seed_data.sgl
 │
 ├── src/
 │   ├── db/
-│   │   ├── knex.js
-│   │   ├── 
-│   │   ├── 
-│   │   └── 
+│   │   └── knex.js
 │   │
 │   ├── repositories/
-│   │   ├── .gitkeep
-│   │   ├── 
-│   │   ├── 
-│   │   └── 
+│   │   ├── cartRepository.js
+│   │   ├── customerRepository.js
+│   │   ├── orderRepository.js
+│   │   └── productRepository.js
 │   │
 │   ├── services/
-│   │   ├── .gitkeep
-│   │   ├── 
-│   │   ├── 
-│   │   └── 
+│   │   ├── cartService.js
+│   │   ├── customerService.js
+│   │   ├── orderService.js
+│   │   └── productService.js
+│   │
+│   ├── utils/
+│   │   └── validators.js
 │   │
 │   └── index.js
 │
 ├── test/
 │   ├── helpers/
-│   │   ├── dbHelper.js
+│   │   ├── db.js
+│   │   ├── factories.js
+│   │   ├── orderFixtures.js
 │   │   └── test-db.sql
 │   │
 │   ├── integration/
 │   │   ├── _template.test.js
-│   │   ├── .gitkeep
+│   │   ├── abandonedCarts.test.js
+│   │   ├── addToCart.test.js
+│   │   ├── cartModification.test.js
+│   │   ├── cartQueries.test.js
 │   │   ├── constraints.test.js
-│   │   └── order-creation.test.js
-│   │ 
+│   │   ├── customers-analytics.test
+│   │   ├── customers-default.test.js
+│   │   ├── customers-default.test.js
+│   │   ├── customers-soft-delete.test
+│   │   ├── customers.test
+│   │   ├── orderService.test
+│   │   └── products.test
+│   │
+│   ├── setup/ 
+│   │   └── globalSetup.js
+│   │
 │   └── unit/
-│       └── .gitkeep
+│       ├── .gitkeep
+│       ├── cartValidation.test.js
+│       └── validators.test.js
 │
 ├── .env.example               # Приклад конфігурації змінних середовища
 ├── .gitignore                 # Файли та каталоги, які слід ігнорувати

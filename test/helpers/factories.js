@@ -112,21 +112,43 @@ async function addCartItem(
 
 async function createOrder({
   customerId,
+  addressId,
+  paymentDataId,
   status = "Delivered",
   orderDate = new Date(),
   items,
 }) {
-  const { address, payment } = await createCustomerWithDefaults(db);
+  let shippingAddressId = addressId;
+  if (!shippingAddressId) {
+    const address = await createAddress(db, customerId, { is_default: false });
+    shippingAddressId = address.address_id;
+  }
+
+  let finalPaymentDataId = paymentDataId;
+  if (!finalPaymentDataId) {
+    const [payment] = await db("payment_data")
+      .insert({
+        customer_id: customerId,
+        card_type: "Visa",
+        card_mask: "**** **** **** 1111",
+        expiration_date: "12/30",
+        is_default: false,
+      })
+      .returning("*");
+    finalPaymentDataId = payment.payment_data_id;
+  }
+
   const [order] = await db("orders")
     .insert({
       customer_id: customerId,
-      payment_data_id: payment.payment_data_id,
-      shipping_address_id: address.address_id,
+      payment_data_id: finalPaymentDataId,
+      shipping_address_id: shippingAddressId,
       shipping_method: "Нова Пошта",
       status,
       order_date: orderDate,
     })
     .returning("*");
+
   await db("order_product").insert(
     items.map((item) => ({
       order_id: order.order_id,
@@ -137,6 +159,7 @@ async function createOrder({
   );
   return order;
 }
+
 
 async function getCartItem(customerId, productId) {
   return db("cart_item")

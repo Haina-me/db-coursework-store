@@ -1,11 +1,10 @@
 'use strict';
 
+const { db, resetDb } = require('../helpers/db');
 const {
-    db,
-    resetDatabase,
     createProduct,
     createCustomerWithDefaults,
-} = require('../helpers/dbHelper');
+} = require('../helpers/factories');
 const { seedOrder } = require('../helpers/orderFixtures');
 const orderService = require('../../src/services/orderService');
 
@@ -19,7 +18,7 @@ async function addCartItem(customerId, productId, quantity) {
 
 describe('orderService integration tests', () => {
     beforeEach(async () => {
-        await resetDatabase();
+        await resetDb();
     });
 
     afterAll(async () => {
@@ -79,6 +78,19 @@ describe('orderService integration tests', () => {
                 orderService.createOrder({ customerId: 1 })
             ).rejects.toThrow('Не вказано обовʼязкові дані для оформлення замовлення');
         });
+
+        // Покриває: orderService.createOrder (валідація способу доставки)
+        test('throws when shippingMethod is not allowed', async () => {
+            await expect(
+                orderService.createOrder({
+                    customerId: 1,
+                    paymentDataId: 1,
+                    addressId: 1,
+                    shippingMethod: 'Дрон',
+                })
+            ).rejects.toThrow('Невідомий спосіб доставки: Дрон');
+        });
+
 
         // Покриває: orderService.createOrder (чужий метод оплати)
         test('throws when payment method does not belong to customer', async () => {
