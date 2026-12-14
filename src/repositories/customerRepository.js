@@ -86,6 +86,7 @@ async function setDefaultAddress(customerId, addressId) {
       FROM address
       WHERE customer_id = ?
         AND deleted_at IS NULL
+      ORDER BY address_id ASC
       FOR UPDATE
       `,
       [customerId],
@@ -143,6 +144,7 @@ async function setDefaultPayment(customerId, paymentDataId) {
       FROM payment_data
       WHERE customer_id = ?
         AND deleted_at IS NULL
+      ORDER BY payment_data_id ASC
       FOR UPDATE
       `,
       [customerId],
