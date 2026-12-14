@@ -1,11 +1,10 @@
 'use strict';
 
+const { db, resetDb } = require('../helpers/db');
 const {
-    db,
-    resetDatabase,
     createProduct,
     createCustomerWithDefaults,
-} = require('../helpers/dbHelper');
+} = require('../helpers/factories');
 const { seedOrder } = require('../helpers/orderFixtures');
 const orderService = require('../../src/services/orderService');
 
@@ -19,7 +18,7 @@ async function addCartItem(customerId, productId, quantity) {
 
 describe('orderService integration tests', () => {
     beforeEach(async () => {
-        await resetDatabase();
+        await resetDb();
     });
 
     afterAll(async () => {

@@ -1,4 +1,4 @@
-const { db } = require('./dbHelper');
+const { db } = require('./db');
 
 async function seedOrder({
     customerId,
