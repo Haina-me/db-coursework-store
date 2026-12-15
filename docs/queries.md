@@ -2,12 +2,15 @@
 
 ## Зміст
 
-- [запит 1 (Тетяна)](#запит-1)
-- [запит 2 (Софія)](#запит-2)
-- [запит 3 (Ярослава)](#запит-3)
-- [запит 4 (Анастасія)](#запит-4)
+- [OLAP](#olap)
+  - [Зміст](#зміст)
+  - [запит 1](#запит-1)
+  - [запит 2](#запит-2)
+  - [запит 3](#запит-3)
+  - [Запит 4: Топ товарів за втраченим доходом із покинутих кошиків](#запит-4-топ-товарів-за-втраченим-доходом-із-покинутих-кошиків)
 
 ## запит 1
+
 ```sql
 with monthly as (
     select
@@ -39,15 +42,14 @@ order by year asc, month asc;
 ![alt text](image.png)
 
 **Опис:**
+
 1. У CTE monthly об'єднуються таблиці orders та order_product, після чого записи групуються за роком і місяцем.
 2. count(distinct o.order_id) рахуємо унікальні замовленя. Аналогічно count(distinct op.product_id) рахує кількість різних товарів, проданих за місяць.
-3. Виручка revenue обчислюється як sum(op.quantity * op.price_at_purchase).
+3. Виручка revenue обчислюється як sum(op.quantity \* op.price_at_purchase).
 4. Умова having прибирає те де виручка менша за minrevenue, до обчислення накопичувального підсумку.
 5. У зовнішньому запиті віконні функції рахують накопичувальну кількість замовлень cumulative_orders і накопичувальний дохід cumulative_revenue.
 
 ## запит 2
-
-
 
 **Результат:**
 
@@ -102,24 +104,61 @@ ORDER BY
 
 **Результат:**
 
-*Примітка: таблиця ілюструє формат виводу для фільтра shippingMethod = 'Нова Пошта' та minRevenue = 0 на замовленнях status <> 'Cancelled'.*
+_Примітка: таблиця ілюструє формат виводу для фільтра shippingMethod = 'Нова Пошта' та minRevenue = 0 на замовленнях status <> 'Cancelled'._
 
 **Опис:**
 
 Запит формує рейтинг товарів за виручкою в розрізі способів доставки для нескасованих замовлень із підтримкою фільтрації за методом доставки та мінімальною виручкою. У CTE shipping_sales об'єднуються таблиці order_product, orders та product, підраховуються кількість замовлень, кількість проданих одиниць і виручка, умова HAVING відсікає позиції з виручкою, меншою за заданий поріг. Потім SELECT застосовує віконні функції SUM() OVER (PARTITION BY shipping_method) і DENSE_RANK() для обчислення загальної виручки каналу доставки, частки товару у відсотках і його рангу всередині способу доставки.
 
-## запит 4
+## Запит 4: Топ товарів за втраченим доходом із покинутих кошиків
 
+**Бізнес-питання:**
+Які товари найчастіше залишаються в кошиках без покупки і скільки потенційного доходу ми через це втрачаємо?
 
+**SQL-запит:**
+
+```sql
+with product_lost as (
+    select p.product_id,
+           p.name as product_name,
+           count(distinct ci.customer_id) as customers_count,
+           sum(ci.quantity) as units_in_carts,
+           sum(ci.quantity * p.price) as lost_revenue
+    from cart_item ci
+    join customer c using (customer_id)
+    join product p using (product_id)
+    where c.deleted_at is null
+      and p.deleted_at is null
+      and ci.added_at < now() - make_interval(days => 7)
+      and not exists (
+          select 1
+          from orders o
+          join order_product op using (order_id)
+          where o.customer_id = ci.customer_id
+            and op.product_id = ci.product_id
+            and o.status <> 'Cancelled'
+            and o.order_date >= ci.added_at
+      )
+    group by p.product_id, p.name
+)
+select product_id, product_name, customers_count, units_in_carts, lost_revenue,
+       rank() over (order by lost_revenue desc) as revenue_rank,
+       round(100 * lost_revenue / sum(lost_revenue) over (), 1) as share_percent
+from product_lost
+order by revenue_rank, product_id
+limit 10;
+```
+
+**Пояснення:**
+
+- join таблиць `cart_item`, `customer` та `product` (через `using`)
+- фільтрація лише активних клієнтів і товарів (`deleted_at is null`)
+- відбір позицій, які лежать у кошику понад 7 днів (`make_interval(days => 7)`)
+- корельований підзапит `not exists` відсікає позиції, які клієнт уже купив: замовлення з цим товаром, створене після додавання в кошик і не скасоване
+- групування за товаром та обчислення `customers_count` (кількість унікальних клієнтів), `units_in_carts` (сума одиниць) і `lost_revenue` (`quantity * price`)
+- віконна функція `rank()` визначає місце товару за втраченим доходом
+- віконна функція `sum() over ()` дає загальну суму для обчислення частки `share_percent`; частка рахується від усіх товарів, а не лише від топ-10
+- сортування за рангом (за рівних значень за `product_id`) і обмеження топ-10 через `limit`
+- у коді кількість днів та `limit` передаються як параметри, тому запит захищений від sql-ін'єкцій
 
 **Результат:**
-
-**Опис:**
-
-## запит 1
-
-
-
-**Результат:**
-
-**Опис:**
