@@ -9,3 +9,9 @@ create index idx_order_product_product_id
 
 create index idx_cart_item_product_id
     on cart_item (product_id);
+
+create index idx_address_customer_id 
+    on address (customer_id);
+
+create index idx_payment_data_customer_id 
+    on payment_data (customer_id);

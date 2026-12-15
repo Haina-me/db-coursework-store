@@ -81,7 +81,7 @@ class ProductRepository {
     const sql = `
       SELECT product_id, name, description, price, stock_quantity, deleted_at
       FROM product
-      WHERE deleted_at IS NULL AND ( name ILIKE ? OR COALESCE(description, '') ILIKE ?)
+      WHERE deleted_at IS NULL AND ( name ILIKE ? OR description ILIKE ?)
       ORDER BY product_id ASC
     `;
 

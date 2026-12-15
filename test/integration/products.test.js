@@ -137,6 +137,26 @@ describe("Products - Update (блокування FOR UPDATE та race condition
     ).rejects.toThrow(/VALIDATION_ERROR/);
   });
 
+  it("відхиляє одночасну передачу stock_quantity і stockDelta", async () => {
+    const [created] = await service.createProducts({
+      name: "Конфлікт параметрів",
+      price: 100,
+      stock_quantity: 5,
+    });
+
+    await expect(
+      service.updateProduct(created.product_id, {
+        stock_quantity: 10,
+        stockDelta: 5,
+      })
+    ).rejects.toThrow(/VALIDATION_ERROR/);
+
+    const [unchanged] = await db("product")
+      .where({ product_id: created.product_id })
+      .select("*");
+    expect(unchanged.stock_quantity).toBe(5);
+  });
+
   describe("Products Search (ILIKE за назвою та описом)", () => {
     it("знаходить техніку за назвою або описом без урахування регістру", async () => {
       await service.createProducts([
@@ -333,6 +353,49 @@ describe("Products - Update (блокування FOR UPDATE та race condition
 
       expect(res.mode).toBe("soft");
       expect(res.product.deleted_at).not.toBeNull();
+
+      await expect(service.deleteProduct(product.product_id)).rejects.toThrow(
+        /NOT_FOUND/
+      );
+
+       it("робить hard delete, якщо товару немає в замовленнях, і чистить кошики", async () => {
+      const [product] = await service.createProducts([
+        { name: "Товар без замовлень", price: 100, stock_quantity: 1 },
+      ]);
+
+      const [customer] = await db("customer")
+        .insert({
+          name: "Покупець з кошиком",
+          email: `cart_${Date.now()}@example.com`,
+          password_hash: "hashed_password_123",
+          phone: "+380501234567",
+        })
+        .returning("*");
+
+      await db("cart_item").insert({
+        customer_id: customer.customer_id,
+        product_id: product.product_id,
+        quantity: 1,
+      });
+
+      const res = await service.deleteProduct(product.product_id);
+
+      expect(res.mode).toBe("hard");
+      expect(res.deletedId).toBe(product.product_id);
+
+      const rows = await db("product").where({ product_id: product.product_id });
+      expect(rows).toHaveLength(0);
+
+      const cart = await db("cart_item").where({ product_id: product.product_id });
+      expect(cart).toHaveLength(0);
+    });
+
+    it("кидає NOT_FOUND для неіснуючого товару", async () => {
+      await expect(service.deleteProduct(999999)).rejects.toThrow(/NOT_FOUND/);
+    });
+
+    it("кидає VALIDATION_ERROR для некоректного id", async () => {
+      await expect(service.deleteProduct(0)).rejects.toThrow(/VALIDATION_ERROR/);
     });
   });
 
@@ -438,4 +501,5 @@ describe("Products - Update (блокування FOR UPDATE та race condition
       );
     });
   });
+});
 });
