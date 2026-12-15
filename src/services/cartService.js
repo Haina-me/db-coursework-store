@@ -19,6 +19,20 @@ function assertPositiveInt(value, field) {
   }
 }
 
+function assertNonNegativeInt(value, field) {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new ValidationError(`${field} має бути цілим числом, не меншим за 0`);
+  }
+}
+
+async function requireActiveProduct(productId, trx) {
+  const product = await cartRepository.lockActiveProduct(productId, trx);
+  if (!product) {
+    throw new NotFoundError("Товар не знайдено або його видалено");
+  }
+  return product;
+}
+
 async function addToCart(customerId, productId, quantity) {
   assertPositiveInt(customerId, "customerId");
   assertPositiveInt(productId, "productId");
@@ -30,18 +44,14 @@ async function addToCart(customerId, productId, quantity) {
       throw new NotFoundError("Клієнта не знайдено або його деактивовано");
     }
 
-    const product = await cartRepository.lockActiveProduct(productId, trx);
-    if (!product) {
-      throw new NotFoundError("Товар не знайдено або його видалено");
-    }
-
+    const product = await requireActiveProduct(productId, trx);
     const current = await cartRepository.findCartItem(
       customerId,
       productId,
       trx,
     );
-    const total = (current ? current.quantity : 0) + quantity;
-    if (total > product.stock_quantity) {
+
+    if ((current?.quantity ?? 0) + quantity > product.stock_quantity) {
       throw new InsufficientStockError(
         `На складі лише ${product.stock_quantity} шт.`,
       );
@@ -60,9 +70,8 @@ async function addToCart(customerId, productId, quantity) {
 async function getCart(customerId, { limit = 20, offset = 0 } = {}) {
   assertPositiveInt(customerId, "customerId");
   assertPositiveInt(limit, "limit");
-  if (!Number.isInteger(offset) || offset < 0) {
-    throw new ValidationError("offset має бути цілим числом, не меншим за 0");
-  }
+  assertNonNegativeInt(offset, "offset");
+
   return cartRepository.findCartByCustomer(customerId, { limit, offset });
 }
 
@@ -75,9 +84,8 @@ async function findInsufficientStockItems({
     assertPositiveInt(customerId, "customerId");
   }
   assertPositiveInt(limit, "limit");
-  if (!Number.isInteger(offset) || offset < 0) {
-    throw new ValidationError("offset має бути цілим числом, не меншим за 0");
-  }
+  assertNonNegativeInt(offset, "offset");
+
   return cartRepository.findInsufficientStockItems({
     customerId,
     limit,
@@ -88,9 +96,7 @@ async function findInsufficientStockItems({
 async function changeCartItemQuantity(customerId, productId, quantity) {
   assertPositiveInt(customerId, "customerId");
   assertPositiveInt(productId, "productId");
-  if (!Number.isInteger(quantity) || quantity < 0) {
-    throw new ValidationError("quantity має бути цілим числом, не меншим за 0");
-  }
+  assertNonNegativeInt(quantity, "quantity");
 
   if (quantity === 0) {
     const item = await removeFromCart(customerId, productId);
@@ -98,16 +104,13 @@ async function changeCartItemQuantity(customerId, productId, quantity) {
   }
 
   return db.transaction(async (trx) => {
-    const product = await cartRepository.lockActiveProduct(productId, trx);
-    if (!product) {
-      throw new NotFoundError("Товар не знайдено або його видалено");
-    }
-
+    const product = await requireActiveProduct(productId, trx);
     const current = await cartRepository.findCartItem(
       customerId,
       productId,
       trx,
     );
+
     if (!current) {
       throw new NotFoundError("Цього товару немає в кошику клієнта");
     }
@@ -155,7 +158,6 @@ module.exports = {
   changeCartItemQuantity,
   removeFromCart,
   clearCart,
-
   findInsufficientStockItems,
   addToCart,
   getCart,

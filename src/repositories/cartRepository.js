@@ -106,15 +106,15 @@ const ABANDONED_CARTS_SQL = `with product_lost as (
            sum(ci.quantity) as units_in_carts,
            sum(ci.quantity * p.price) as lost_revenue
     from cart_item ci
-    join customer c on c.customer_id = ci.customer_id
-    join product p on p.product_id = ci.product_id
+    join customer c using (customer_id) 
+    join product p using (product_id)
     where c.deleted_at is null
       and p.deleted_at is null
       and ci.added_at < now() - make_interval(days => ?::int)
       and not exists (
           select 1
           from orders o
-          join order_product op on op.order_id = o.order_id
+          join order_product op using (order_id)
           where o.customer_id = ci.customer_id
             and op.product_id = ci.product_id
             and o.status <> 'Cancelled'
