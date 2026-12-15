@@ -25,11 +25,7 @@ describe('orderService integration tests', () => {
         await db.destroy();
     });
 
-    // =========================================================================
-    // Покриває функцію: orderService.createOrder
-    // =========================================================================
     describe('createOrder', () => {
-        // Покриває: orderService.createOrder (успішне оформлення, списання складу, очищення кошика, фіксація ціни)
         test('creates order from cart, fixes price_at_purchase, decrements stock, and clears only this customer cart', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const other = await createCustomerWithDefaults();
@@ -72,14 +68,12 @@ describe('orderService integration tests', () => {
             expect(Number(orderItems.find((i) => i.product_id === p2.product_id).price_at_purchase)).toBe(1200);
         });
 
-        // Покриває: orderService.createOrder (валідація обов'язкових полів)
         test('throws when required fields are missing', async () => {
             await expect(
                 orderService.createOrder({ customerId: 1 })
             ).rejects.toThrow('Не вказано обовʼязкові дані для оформлення замовлення');
         });
 
-        // Покриває: orderService.createOrder (валідація способу доставки)
         test('throws when shippingMethod is not allowed', async () => {
             await expect(
                 orderService.createOrder({
@@ -92,7 +86,6 @@ describe('orderService integration tests', () => {
         });
 
 
-        // Покриває: orderService.createOrder (чужий метод оплати)
         test('throws when payment method does not belong to customer', async () => {
             const first = await createCustomerWithDefaults();
             const second = await createCustomerWithDefaults();
@@ -107,7 +100,6 @@ describe('orderService integration tests', () => {
             ).rejects.toThrow('Метод оплати не знайдено або він не належить клієнту');
         });
 
-        // Покриває: orderService.createOrder (чужа адреса доставки)
         test('throws when address does not belong to customer', async () => {
             const first = await createCustomerWithDefaults();
             const second = await createCustomerWithDefaults();
@@ -122,7 +114,6 @@ describe('orderService integration tests', () => {
             ).rejects.toThrow('Адресу не знайдено або вона не належить клієнту');
         });
 
-        // Покриває: orderService.createOrder (порожній кошик)
         test('throws when cart is empty', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
 
@@ -136,7 +127,6 @@ describe('orderService integration tests', () => {
             ).rejects.toThrow('Кошик порожній');
         });
 
-        // Покриває: orderService.createOrder (товар із soft delete у кошику)
         test('throws when a product in cart is soft-deleted', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const product = await createProduct({ name: 'Старий монітор', price: 5000, stock_quantity: 5 });
@@ -156,7 +146,6 @@ describe('orderService integration tests', () => {
             ).rejects.toThrow('Товар "Старий монітор" більше не продається');
         });
 
-        // Покриває: orderService.createOrder (відкат транзакції при нестачі товару на складі)
         test('rolls back transaction completely when one item has insufficient stock', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const p1 = await createProduct({ name: 'Товар A', price: 100, stock_quantity: 10 });
@@ -174,7 +163,6 @@ describe('orderService integration tests', () => {
                 })
             ).rejects.toThrow('Недостатньо товару "Товар B": у кошику 5, на складі 2');
 
-            // Транзакція відкотилася: замовлення не створено, склад не змінено, кошик на місці
             const orders = await db('orders');
             const [freshP1] = await db('product').where({ product_id: p1.product_id });
             const cart = await db('cart_item').where({ customer_id: customer.customer_id });
@@ -185,11 +173,7 @@ describe('orderService integration tests', () => {
         });
     });
 
-    // =========================================================================
-    // Покриває функцію: orderService.updateOrderStatus
-    // =========================================================================
     describe('updateOrderStatus', () => {
-        // Покриває: orderService.updateOrderStatus (валідний ланцюжок переходів без зміни залишків)
         test('transitions through Pending -> Processing -> Shipped -> Delivered without changing stock', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const product = await createProduct({ name: 'Навушники', price: 3000, stock_quantity: 10 });
@@ -215,7 +199,6 @@ describe('orderService integration tests', () => {
             expect(freshProduct.stock_quantity).toBe(10);
         });
 
-        // Покриває: orderService.updateOrderStatus + restoreStock (повернення товарів на склад при скасуванні)
         test('restores stock when cancelling Pending or Processing order', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const product = await createProduct({ name: 'SSD', price: 2000, stock_quantity: 10 });
@@ -242,12 +225,10 @@ describe('orderService integration tests', () => {
             const cancelled2 = await orderService.updateOrderStatus(processingOrder.order_id, 'Cancelled');
             expect(cancelled2.status).toBe('Cancelled');
 
-            // seedOrder не списує склад, тому 10 + 2 + 3 = 15
             const [freshProduct] = await db('product').where({ product_id: product.product_id });
             expect(freshProduct.stock_quantity).toBe(15);
         });
 
-        // Покриває: orderService.updateOrderStatus (заборона невалідного переходу без зміни БД)
         test('rejects invalid transitions and does not alter status or stock', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const product = await createProduct({ name: 'Мікрофон', price: 4000, stock_quantity: 5 });
@@ -270,7 +251,6 @@ describe('orderService integration tests', () => {
             expect(freshProduct.stock_quantity).toBe(5);
         });
 
-        // Покриває: orderService.updateOrderStatus (заборона переходів із фінальних статусів Delivered та Cancelled)
         test('rejects transitions from terminal statuses (Delivered, Cancelled)', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
 
@@ -297,7 +277,6 @@ describe('orderService integration tests', () => {
             ).rejects.toThrow('Неможливо змінити статус з "Cancelled" на "Pending"');
         });
 
-        // Покриває: orderService.updateOrderStatus (валідація аргументів і неіснуюче замовлення)
         test('throws on missing arguments or non-existent order', async () => {
             await expect(orderService.updateOrderStatus(null, 'Processing')).rejects.toThrow(
                 'Необхідно вказати ID замовлення та новий статус'
@@ -313,11 +292,7 @@ describe('orderService integration tests', () => {
         });
     });
 
-    // =========================================================================
-    // Покриває функцію: orderService.getCustomerOrders
-    // =========================================================================
     describe('getCustomerOrders', () => {
-        // Покриває: orderService.getCustomerOrders (порожній список і дефолтна пагінація для клієнта без замовлень)
         test('returns an empty list with default pagination for a customer with no orders', async () => {
             const { customer } = await createCustomerWithDefaults();
 
@@ -330,7 +305,6 @@ describe('orderService integration tests', () => {
             });
         });
 
-        // Покриває: orderService.getCustomerOrders (ізоляція за клієнтом, фільтр за статусом, сортування та пагінація)
         test('filters by customer and status, sorts by date, and paginates correctly', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const other = await createCustomerWithDefaults();
@@ -356,7 +330,6 @@ describe('orderService integration tests', () => {
                 status: 'Delivered',
                 orderDate: '2026-09-10 10:00:00',
             });
-            // Замовлення іншого клієнта не має потрапити у вибірку
             await seedOrder({
                 customerId: other.customer.customer_id,
                 addressId: other.address.address_id,
@@ -365,7 +338,6 @@ describe('orderService integration tests', () => {
                 orderDate: '2026-09-12 10:00:00',
             });
 
-            // Сортування за спаданням + пагінація (сторінка 1 і 2)
             const page1 = await orderService.getCustomerOrders(customer.customer_id, {
                 sortDirection: 'desc',
                 page: 1,
@@ -383,7 +355,6 @@ describe('orderService integration tests', () => {
             expect(page2.page).toBe(2);
             expect(page2.orders.map((o) => o.order_id)).toEqual([o1.order_id]);
 
-            // Фільтрація за статусом + сортування за зростанням (перевірка нормалізації регістру 'ASC')
             const deliveredAsc = await orderService.getCustomerOrders(customer.customer_id, {
                 status: 'Delivered',
                 sortDirection: 'ASC',
@@ -391,7 +362,6 @@ describe('orderService integration tests', () => {
             expect(deliveredAsc.orders.map((o) => o.order_id)).toEqual([o1.order_id, o3.order_id]);
         });
 
-        // Покриває: orderService.getCustomerOrders (обмеження максимального limit до MAX_LIMIT = 100)
         test('caps limit at MAX_LIMIT (100)', async () => {
             const { customer } = await createCustomerWithDefaults();
 
@@ -400,7 +370,6 @@ describe('orderService integration tests', () => {
             expect(result.limit).toBe(100);
         });
 
-        // Покриває: orderService.getCustomerOrders (валідація customerId, page, limit, status, sortDirection)
         test('validates customerId, pagination, status, and sortDirection', async () => {
             await expect(orderService.getCustomerOrders(0)).rejects.toThrow(
                 'customerId має бути додатним цілим числом'
@@ -420,11 +389,7 @@ describe('orderService integration tests', () => {
         });
     });
 
-    // =========================================================================
-    // Покриває функцію: orderService.deleteOrder
-    // =========================================================================
     describe('deleteOrder', () => {
-        // Покриває: orderService.deleteOrder + restoreStock (видалення Pending-замовлення, його позицій і повернення товару на склад)
         test('deletes Pending order, its items, and restores stock', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const product = await createProduct({ name: 'Вебкамера', price: 1500, stock_quantity: 10 });
@@ -449,7 +414,6 @@ describe('orderService integration tests', () => {
             expect(freshProduct.stock_quantity).toBe(13);
         });
 
-        // Покриває: orderService.deleteOrder (видалення Cancelled-замовлення без повторного повернення товару на склад)
         test('deletes Cancelled order without restoring stock a second time', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const product = await createProduct({ name: 'Килимок', price: 500, stock_quantity: 10 });
@@ -473,7 +437,6 @@ describe('orderService integration tests', () => {
             expect(freshProduct.stock_quantity).toBe(10);
         });
 
-        // Покриває: orderService.deleteOrder (заборона видалення для статусів Processing, Shipped, Delivered)
         test.each(['Processing', 'Shipped', 'Delivered'])(
             'rejects deleting order with status %s',
             async (status) => {
@@ -495,7 +458,6 @@ describe('orderService integration tests', () => {
             }
         );
 
-        // Покриває: orderService.deleteOrder (валідація відсутнього ID та неіснуючого замовлення)
         test('throws on missing orderId or non-existent order', async () => {
             await expect(orderService.deleteOrder()).rejects.toThrow(
                 'Необхідно вказати ID замовлення'
@@ -507,11 +469,7 @@ describe('orderService integration tests', () => {
         });
     });
 
-    // =========================================================================
-    // Покриває функцію: orderService.getOrderDetails
-    // =========================================================================
     describe('getOrderDetails', () => {
-        // Покриває: orderService.getOrderDetails (повернення деталей замовлення та розрахунок сум за історичною ціною price_at_purchase)
         test('returns formatted order details and calculates totals using historical price_at_purchase', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const p1 = await createProduct({ name: 'Ноутбук', price: 30000, stock_quantity: 5 });
@@ -530,7 +488,6 @@ describe('orderService integration tests', () => {
                 ],
             });
 
-            // Підвищуємо актуальну ціну в каталозі після оформлення замовлення
             await db('product').where({ product_id: p1.product_id }).update({ price: 35000 });
 
             const details = await orderService.getOrderDetails(order.order_id, {
@@ -564,12 +521,10 @@ describe('orderService integration tests', () => {
                 ])
             );
 
-            // Перевірка виклику без customerId
             const detailsWithoutCustomer = await orderService.getOrderDetails(order.order_id);
             expect(detailsWithoutCustomer.orderId).toBe(order.order_id);
         });
 
-        // Покриває: orderService.getOrderDetails (повернення null для неіснуючого замовлення або чужого customerId)
         test('returns null for non-existent order or mismatched customerId', async () => {
             const first = await createCustomerWithDefaults();
             const second = await createCustomerWithDefaults();
@@ -590,7 +545,6 @@ describe('orderService integration tests', () => {
             ).toBeNull();
         });
 
-        // Покриває: orderService.getOrderDetails (валідація orderId та опційного customerId)
         test('validates orderId and optional customerId', async () => {
             await expect(orderService.getOrderDetails(-5)).rejects.toThrow(
                 'orderId має бути додатним цілим числом'
@@ -604,16 +558,11 @@ describe('orderService integration tests', () => {
         });
     });
 
-    // =========================================================================
-    // Покриває функцію: orderService.getMonthlyAnalytics
-    // =========================================================================
     describe('getMonthlyAnalytics', () => {
-        // Покриває: orderService.getMonthlyAnalytics (порожній результат за відсутності дохідних замовлень)
         test('returns an empty array when there are no matching orders', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const product = await createProduct({ name: 'Товар', price: 100, stock_quantity: 10 });
 
-            // Лише Pending-замовлення не входить до дефолтних REVENUE_STATUSES
             await seedOrder({
                 customerId: customer.customer_id,
                 addressId: address.address_id,
@@ -627,13 +576,11 @@ describe('orderService integration tests', () => {
             expect(stats).toEqual([]);
         });
 
-        // Покриває: orderService.getMonthlyAnalytics (щомісячна агрегація, унікальні товари, ігнорування Pending/Cancelled та накопичувальні підсумки)
         test('aggregates monthly stats and cumulative totals for default revenue statuses', async () => {
             const { customer, address, payment } = await createCustomerWithDefaults();
             const p1 = await createProduct({ name: 'Товар 1', price: 100, stock_quantity: 50 });
             const p2 = await createProduct({ name: 'Товар 2', price: 200, stock_quantity: 50 });
 
-            // Вересень: 2 дохідні замовлення (p1 повторюється в обох, отже унікальних товарів 2)
             await seedOrder({
                 customerId: customer.customer_id,
                 addressId: address.address_id,
@@ -737,7 +684,6 @@ describe('orderService integration tests', () => {
             expect(stats[0].cumulativeRevenue).toBe(1000);
         });
 
-        // Покриває: orderService.getMonthlyAnalytics (валідація statuses та minRevenue)
         test('validates statuses and minRevenue', async () => {
             await expect(orderService.getMonthlyAnalytics({ statuses: [] })).rejects.toThrow(
                 'statuses має бути непорожнім масивом відомих статусів'
