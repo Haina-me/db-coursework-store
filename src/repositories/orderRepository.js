@@ -181,20 +181,18 @@ async function getMonthlyStats(db, { statuses, minRevenue = 0 } = {}) {
     return db
         .with('monthly', (qb) => {
             qb.from('orders as o')
-                .leftJoin('order_product as op', 'op.order_id', 'o.order_id')
+                .join('order_product as op', 'op.order_id', 'o.order_id')
                 .select(
                     db.raw('EXTRACT(YEAR FROM o.order_date) AS year'),
                     db.raw('EXTRACT(MONTH FROM o.order_date) AS month'),
                     db.raw('COUNT(DISTINCT o.order_id) AS orders_count'),
                     db.raw('COUNT(DISTINCT op.product_id) AS unique_products_count'),
-                    db.raw('COALESCE(SUM(op.quantity * op.price_at_purchase), 0) AS revenue')
+                    db.raw('SUM(op.quantity * op.price_at_purchase) AS revenue')
                 )
                 .groupByRaw(
                     'EXTRACT(YEAR FROM o.order_date), EXTRACT(MONTH FROM o.order_date)'
                 )
-                .havingRaw('COALESCE(SUM(op.quantity * op.price_at_purchase), 0) >= ?', [
-                    minRevenue,
-                ]);
+                .havingRaw('SUM(op.quantity * op.price_at_purchase) >= ?', [minRevenue]);
 
             if (Array.isArray(statuses) && statuses.length > 0) {
                 qb.whereIn('o.status', statuses);
@@ -217,6 +215,7 @@ async function getMonthlyStats(db, { statuses, minRevenue = 0 } = {}) {
         .orderBy('monthly.year', 'asc')
         .orderBy('monthly.month', 'asc');
 }
+
 
 module.exports = {
     findActivePaymentData,
