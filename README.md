@@ -94,6 +94,11 @@ npm test
 ```
 db-coursework-store/
 ├── docs/
+│   ├── imgForQueries/
+│   │   ├── image-1.png
+│   │   ├── image-2.png
+│   │   ├── 
+│   │   └── image.png
 │   ├── .gitkeep
 │   ├── CONTRIBUTIONS.md
 │   ├── DiagramEr.png
