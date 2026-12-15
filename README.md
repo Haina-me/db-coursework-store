@@ -135,7 +135,6 @@ db-coursework-store/
 │   │   └── test-db.sql
 │   │
 │   ├── integration/
-│   │   ├── _template.test.js
 │   │   ├── abandonedCarts.test.js
 │   │   ├── addToCart.test.js
 │   │   ├── cartModification.test.js
