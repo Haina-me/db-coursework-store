@@ -59,14 +59,19 @@ async updateProduct(productId, patch = {}) {
     }
 
     const hasPrice = patch.price !== undefined;
-    const rawStock =
-      patch.stock_quantity !== undefined ? patch.stock_quantity : patch.stockQuantity;
+    const rawStock = patch.stock_quantity !== undefined ? patch.stock_quantity : patch.stockQuantity;
     const hasStock = rawStock !== undefined;
     const hasDelta = patch.stockDelta !== undefined;
 
     if (!hasPrice && !hasStock && !hasDelta) {
       throw new Error(
         "VALIDATION_ERROR: потрібно передати price, stock_quantity або stockDelta"
+      );
+    }
+
+    if (hasStock && hasDelta) {
+      throw new Error(
+        "VALIDATION_ERROR: передайте або stock_quantity, або stockDelta, але не обидва"
       );
     }
 
@@ -155,15 +160,18 @@ async updateProduct(productId, patch = {}) {
       offset,
     });
   }
-  async deleteProduct(productId) {
+
+ async deleteProduct(productId) {
     if (!Number.isInteger(productId) || productId <= 0) {
       throw new Error("VALIDATION_ERROR: некоректний productId");
     }
 
-    return this.repo.db.transaction(async (trx) => {
+    return this.repo.transaction(async (trx) => {
       const existing = await trx("product")
-        .where({ product_id: productId })
-        .first();
+      .where({ product_id: productId })
+      .whereNull("deleted_at")
+      .forUpdate()
+      .first();
 
       if (!existing) {
         throw new Error("NOT_FOUND: товар не знайдено");
