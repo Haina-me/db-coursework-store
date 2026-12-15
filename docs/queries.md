@@ -70,12 +70,12 @@ WITH shipping_sales AS (
   JOIN product p
     ON p.product_id = op.product_id
   WHERE o.status <> 'Cancelled'
-    AND (?::shipping_method_enum IS NULL OR o.shipping_method = ?::shipping_method_enum)
+    AND (NULL::shipping_method_enum IS NULL OR o.shipping_method = NULL::shipping_method_enum)
   GROUP BY
     o.shipping_method,
     p.product_id,
     p.name
-  HAVING SUM(op.quantity * op.price_at_purchase) > ?::numeric
+  HAVING SUM(op.quantity * op.price_at_purchase) > 0::numeric
 )
 SELECT
   shipping_method,
@@ -102,9 +102,15 @@ ORDER BY
 
 **Результат:**
 ![alt text](./imgForQueries/image-1.png)
+
 **Опис:**
 
-Запит формує рейтинг товарів за виручкою в розрізі способів доставки для нескасованих замовлень із підтримкою фільтрації за методом доставки та мінімальною виручкою. У CTE shipping_sales об'єднуються таблиці order_product, orders та product, підраховуються кількість замовлень, кількість проданих одиниць і виручка, умова HAVING відсікає позиції з виручкою, меншою за заданий поріг. Потім SELECT застосовує віконні функції SUM() OVER (PARTITION BY shipping_method) і DENSE_RANK() для обчислення загальної виручки каналу доставки, частки товару у відсотках і його рангу всередині способу доставки.
+1. У CTE `shipping_sales` об'єднуються таблиці `order_product`, `orders` та `product` (через `JOIN`), відкидаються скасовані замовлення (`o.status <> 'Cancelled'`) і застосовується фільтр за способом доставки (`shipping_method`), після чого записи групуються за способом доставки та товаром.
+2. `COUNT(DISTINCT op.order_id)` рахує кількість унікальних замовлень, а `SUM(op.quantity)` — загальну кількість проданих одиниць товару.
+3. Виручка товару `product_revenue` обчислюється як `SUM(op.quantity * op.price_at_purchase)`.
+4. Умова `HAVING` прибирає позиції, де виручка не перевищує заданий поріг, ще до обчислення віконних функцій.
+5. У зовнішньому запиті `SUM(product_revenue) OVER (PARTITION BY shipping_method)` рахує загальну виручку в межах способу доставки, на її основі обчислюється частка товару у відсотках (`revenue_share_pct`), а `DENSE_RANK()` визначає ранг товару всередині кожного способу доставки.
+6. Результат сортується за способом доставки, рангом та назвою товару.
 
 ## Запит 4: Топ товарів за втраченим доходом із покинутих кошиків
 
