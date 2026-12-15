@@ -30,10 +30,6 @@ async function createOrder({ customerId, paymentDataId, addressId, shippingMetho
         throw new Error('Не вказано обовʼязкові дані для оформлення замовлення');
     }
 
-    if (!customerId || !paymentDataId || !addressId || !shippingMethod) {
-        throw new Error('Не вказано обовʼязкові дані для оформлення замовлення');
-    }
-
     if (!ALLOWED_SHIPPING_METHODS.includes(shippingMethod)) {
         throw new Error(`Невідомий спосіб доставки: ${shippingMethod}`);
     }
