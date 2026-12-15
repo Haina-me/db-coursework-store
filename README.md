@@ -103,8 +103,9 @@ db-coursework-store/
 │
 ├── migrations/
 │   ├── .gitkeep
-│   ├── 001_initial_schema.sgl
-│   └── 002_seed_data.sgl
+│   ├── 001_initial_schema.sql
+│   ├── 002_seed_data.sql
+│   └── 003_add_indexes.sql
 │
 ├── src/
 │   ├── db/
