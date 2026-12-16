@@ -67,6 +67,7 @@ order by year asc, month asc;
       LIMIT ?
 ```
 **Результат:**
+![alt text](./imgForQueries/image-3.png)
 
 **Опис:**
 1. У СТЕ product_revenue об'єднує таблиці product, order_product и orders після чого відбувається фільтрація та групування товару. Фільтрація відбувається через WHERE o.status <> 'Cancelled', для врахування скасованих товарів 
