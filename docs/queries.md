@@ -9,6 +9,8 @@
 
 ## запит 1
 
+**SQL-запит:**
+
 ```sql
 with monthly as (
     select
@@ -39,7 +41,7 @@ order by year asc, month asc;
 **Результат:**
 ![alt text](./imgForQueries/image.png)
 
-**Опис:**
+**Пояснення:**
 
 1. У CTE monthly об'єднуються таблиці orders та order_product, після чого записи групуються за роком і місяцем.
 2. count(distinct o.order_id) рахуємо унікальні замовленя. Аналогічно count(distinct op.product_id) рахує кількість різних товарів, проданих за місяць.
@@ -48,6 +50,9 @@ order by year asc, month asc;
 5. У зовнішньому запиті віконні функції рахують накопичувальну кількість замовлень cumulative_orders і накопичувальний дохід cumulative_revenue.
 
 ## запит 2
+
+**SQL-запит:**
+
 ```sql
       WITH product_revenue AS (
       SELECT p.product_id, p.name, SUM(op.quantity * op.price_at_purchase) AS revenue
@@ -57,8 +62,8 @@ order by year asc, month asc;
       WHERE o.status <> 'Cancelled'
       GROUP BY p.product_id, p.name
       )
-      SELECT 
-      -- віконна функція 
+      SELECT
+      -- віконна функція
       RANK() OVER (ORDER BY revenue DESC) AS rank_by_revenue,
       product_id, name, revenue,
       ROUND( revenue * 100.0 / NULLIF(SUM(revenue) OVER (), 0), 2) AS share_pct
@@ -66,16 +71,20 @@ order by year asc, month asc;
       ORDER BY rank_by_revenue ASC, product_id ASC
       LIMIT ?
 ```
+
 **Результат:**
 
-**Опис:**
-1. У СТЕ product_revenue об'єднує таблиці product, order_product и orders після чого відбувається фільтрація та групування товару. Фільтрація відбувається через WHERE o.status <> 'Cancelled', для врахування скасованих товарів 
+**Пояснення:**
+
+1. У СТЕ product_revenue об'єднує таблиці product, order_product и orders після чого відбувається фільтрація та групування товару. Фільтрація відбувається через WHERE o.status <> 'Cancelled', для врахування скасованих товарів
 2. Унікальність закази ми не рахуємо, оскільки все групується по кожному товару в одну строку. Свідомо була обрана ідея не рахувати кількість замовлень, бо нас цікавить лише виручка товару та його частка в загальних продажах, а не те, в скількох замовленнях він фігурував
-3. revenue вираховуєьбся через формулу SUM(op.quantity * op.price_at_purchase), тобто це сума кількості одиниць товару quantity, що помножені на ціну у момент купівлі price_at_purchase
+3. revenue вираховуєьбся через формулу SUM(op.quantity \* op.price_at_purchase), тобто це сума кількості одиниць товару quantity, що помножені на ціну у момент купівлі price_at_purchase
 4. Фільтрація відбувається на етапі WHERE, при цьому HAVING відсутньо тому що в умові задачі немає порога мінімальної виручки. Але за потреби у сортуванні revenue із наявністю певного нижнього порога після GROUP BY була б HAVING revenue >=
 5. Віконна функція вираховує ранг товару за виручкою (RANK() OVER (ORDER BY revenue DESC)) та його долю в загальній revenue SUM(revenue) OVER ()
 
 ## запит 3
+
+**SQL-запит:**
 
 ```sql
 WITH shipping_sales AS (
@@ -125,7 +134,7 @@ ORDER BY
 **Результат:**
 ![alt text](./imgForQueries/image-1.png)
 
-**Опис:**
+**Пояснення:**
 
 1. У CTE `shipping_sales` об'єднуються таблиці `order_product`, `orders` та `product` (через `JOIN`), відкидаються скасовані замовлення (`o.status <> 'Cancelled'`) і застосовується фільтр за способом доставки (`shipping_method`), після чого записи групуються за способом доставки та товаром.
 2. `COUNT(DISTINCT op.order_id)` рахує кількість унікальних замовлень, а `SUM(op.quantity)` — загальну кількість проданих одиниць товару.
