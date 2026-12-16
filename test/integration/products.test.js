@@ -284,6 +284,11 @@ describe("Products - Update (блокування FOR UPDATE та race condition
       ).rejects.toThrow(/VALIDATION_ERROR/);
     });
   });
+
+
+
+
+
   // тести на хард та софт видалення товарів
   describe("Products Delete (soft/hard)", () => {
     it("робить soft delete, якщо товар є в замовленнях", async () => {
@@ -354,11 +359,13 @@ describe("Products - Update (блокування FOR UPDATE та race condition
       expect(res.mode).toBe("soft");
       expect(res.product.deleted_at).not.toBeNull();
 
+      // повторне видалення вже soft-deleted товару має давати NOT_FOUND
       await expect(service.deleteProduct(product.product_id)).rejects.toThrow(
         /NOT_FOUND/
       );
+    });
 
-       it("робить hard delete, якщо товару немає в замовленнях, і чистить кошики", async () => {
+    it("робить hard delete, якщо товару немає в замовленнях, і чистить кошики", async () => {
       const [product] = await service.createProducts([
         { name: "Товар без замовлень", price: 100, stock_quantity: 1 },
       ]);
@@ -501,5 +508,4 @@ describe("Products - Update (блокування FOR UPDATE та race condition
       );
     });
   });
-});
 });

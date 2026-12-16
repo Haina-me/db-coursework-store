@@ -166,7 +166,7 @@ async updateProduct(productId, patch = {}) {
       throw new Error("VALIDATION_ERROR: некоректний productId");
     }
 
-    return this.repo.transaction(async (trx) => {
+    return this.repo.db.transaction(async (trx) => {
       const existing = await trx("product")
       .where({ product_id: productId })
       .whereNull("deleted_at")
