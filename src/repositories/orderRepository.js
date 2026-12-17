@@ -44,7 +44,7 @@ async function findCartItems(trx, customerId) {
         .forUpdate();
 }
 
-// дістати товари з блокуванням рядків
+// дістати товари
 async function lockProductsByIds(trx, productIds) {
     return trx('product')
         .select('product_id', 'name', 'price', 'stock_quantity', 'deleted_at')
@@ -83,7 +83,7 @@ async function clearCart(trx, customerId, productIds) {
         .del();
 }
 
-// дістати замовлення з блокуванням рядка
+// дістати замовлення
 async function findOrderByIdForUpdate(trx, orderId) {
     return trx('orders')
         .select(ORDER_COLUMNS)
@@ -92,7 +92,7 @@ async function findOrderByIdForUpdate(trx, orderId) {
         .first();
 }
 
-// дістати товари замовлення
+// товари замовлення
 async function findOrderProducts(trx, orderId) {
     return trx('order_product')
         .select('product_id', 'quantity')
@@ -100,7 +100,7 @@ async function findOrderProducts(trx, orderId) {
         .orderBy('product_id', 'asc');
 }
 
-// оновлення статусу замовлення
+// оновлення статусу
 async function updateOrderStatus(trx, orderId, status) {
     const [order] = await trx('orders')
         .where({ order_id: orderId })
@@ -125,7 +125,7 @@ async function deleteOrderById(trx, orderId) {
     return trx('orders').where({ order_id: orderId }).del();
 }
 
-// список замовлень клієнта з фільтрацією за статусом, сортуванням та пагінацією (LIMIT/OFFSET)
+// список замовлень клієнта з фільтрацією за статусом
 async function findByCustomerId(
     db,
     customerId,
@@ -148,7 +148,7 @@ async function findByCustomerId(
         .offset(offset);
 }
 
-// деталі конкретного замовлення разом із позиціями та загальною сумою
+// деталі конкретного замовлення
 async function findDetailsById(db, orderId, { customerId } = {}) {
     const query = db('order_product as op')
         .join('orders as o', 'o.order_id', 'op.order_id')
@@ -176,7 +176,7 @@ async function findDetailsById(db, orderId, { customerId } = {}) {
     return query;
 }
 
-// щомісячний дохід, кількість замовлень і унікальних товарів із накопичувальним підсумком
+// щомісячний дохід, кількість замовлень і унікальних товарів, накопичувальний підсумок
 async function getMonthlyStats(db, { statuses, minRevenue = 0 } = {}) {
     return db
         .with('monthly', (qb) => {
