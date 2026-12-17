@@ -21,6 +21,7 @@
   "homepage": "https://github.com/Haina-me/db-coursework-store#readme",
   "dependencies": {
     "dotenv": "^18.0.10",
+    "express": "^5.3.0",
     "knex": "^3.3.0",
     "pg": "^8.23.1"
   },
