@@ -6,9 +6,9 @@ class ProductRepository {
     this.db = db;
   }
 
-  // робить транзакцію через knex (trx), прибирає зайві пробіли .trim()
+  // Додавання партії товару
   async createMany(products) {
-    return this.db.transaction(async (trx) => { // починаємо транзакцію 
+    return this.db.transaction(async (trx) => { 
       const names = products.map((p) => p.name.trim());
       const descriptions = products.map((p) => p.description ?? null);
       const prices = products.map((p) => String(p.price));
@@ -29,7 +29,7 @@ class ProductRepository {
     });
   }
 
-  // Новий метод для оновлення ціни або попвнення/списання з блокуванням
+  // Оновлення ціни
   async updateWithLock(productId, { price, stockQuantity, stockDelta } = {}) {
     return this.db.transaction(async (trx) => {
       const selectSql = `
@@ -77,7 +77,7 @@ class ProductRepository {
  
 // Пошук товарів за назвою/описом (ILIKE) 
   async searchByQuery(query) {
-    const pattern = `%${query}%`; // створення шаблону для пошуку
+    const pattern = `%${query}%`; 
     const sql = `
       SELECT product_id, name, description, price, stock_quantity, deleted_at
       FROM product
@@ -146,10 +146,9 @@ class ProductRepository {
     return res.rows.length > 0;
   }
 
-  // Топ товарів за виручкою та їхня частка в загальних продажах (CTE + RANK()/ROW_NUMBER() + SUM() OVER)
+  // Топ товарів за виручкою
   async getTopProductsByRevenue(limit = 10, trx = this.db) {
     const res = await trx.raw(
-      // початок СТЕ
       `WITH product_revenue AS (
       SELECT p.product_id, p.name, SUM(op.quantity * op.price_at_purchase) AS revenue
       FROM product p
@@ -159,7 +158,6 @@ class ProductRepository {
       GROUP BY p.product_id, p.name
       )
       SELECT 
-      -- віконна функція 
       RANK() OVER (ORDER BY revenue DESC) AS rank_by_revenue,
       product_id, name, revenue,
       ROUND( revenue * 100.0 / NULLIF(SUM(revenue) OVER (), 0), 2) AS share_pct

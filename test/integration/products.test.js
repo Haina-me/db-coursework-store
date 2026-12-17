@@ -285,10 +285,6 @@ describe("Products - Update (блокування FOR UPDATE та race condition
     });
   });
 
-
-
-
-
   // тести на хард та софт видалення товарів
   describe("Products Delete (soft/hard)", () => {
     it("робить soft delete, якщо товар є в замовленнях", async () => {

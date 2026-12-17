@@ -44,7 +44,7 @@ class ProductService {
     }
     return this.repo.createMany(items);
   } 
-  // друга частина для оновлення ціни або поповнення/списання залишку з блокуванням
+
 async updateProduct(productId, patch = {}) {
     if (
       typeof productId !== "number" ||
@@ -113,7 +113,6 @@ async updateProduct(productId, patch = {}) {
     return this.repo.updateWithLock(productId, repoPatch);
   }
 
-  // Пошук товарів за назвою/описом ILIKE
   async searchProducts(query) {
     if (typeof query !== "string" || query.trim() === "") {
       throw new Error("VALIDATION_ERROR: пошуковий запит не може бути порожнім");
@@ -122,7 +121,6 @@ async updateProduct(productId, patch = {}) {
     return this.repo.searchByQuery(query.trim());
   }
 
-  // Фільтрація товарів по цінам
   async getCatalog(options = {}) {
     if (options === null || typeof options !== "object" || Array.isArray(options)) {
       throw new Error("VALIDATION_ERROR: параметри каталогу мають бути об'єктом");
@@ -189,7 +187,6 @@ async updateProduct(productId, patch = {}) {
     });
   }
 
-  // СТЕ
   async getTopProductsByRevenue(limit = 10) {
     if (!Number.isInteger(limit) || limit <= 0 || limit > 100) {
       throw new Error("VALIDATION_ERROR: некоректний limit для аналітики");
