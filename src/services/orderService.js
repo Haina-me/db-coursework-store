@@ -149,7 +149,7 @@ async function deleteOrder(orderId) {
 }
 
 
-//Список замовлень клієнта з фільтрацією за статусом, сортуванням та пагінацією (LIMIT/OFFSET)
+//Список замовлень клієнта з фільтрацією за статусом, сортуванням та пагінацією 
 const ORDER_STATUSES = Object.keys(ALLOWED_TRANSITIONS);
 const SORT_DIRECTIONS = ['asc', 'desc'];
 const MAX_LIMIT = 100;
