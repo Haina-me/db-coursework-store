@@ -45,6 +45,7 @@ class ProductRepository {
       if (!current) {
         const err = new Error(`Product ${productId} not found`);
         err.code = "NOT_FOUND";
+        err.status = 404;
         throw err;
       }
       
@@ -61,6 +62,7 @@ class ProductRepository {
       if (!Number.isInteger(nextStock) || nextStock < 0) {
         const err = new Error("Insufficient stock or invalid stock_quantity");
         err.code = "INVALID_STOCK";
+        err.status = 409;
         throw err;
       }
 

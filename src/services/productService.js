@@ -1,6 +1,11 @@
 //ProductService мозок модуля товарів. Перевіряє дані (наприклад, що ціна > 0), вибирає сценарій (наприклад, при видаленні товару вирішує, що робити: softDelete або hardDelete) і показуєі помилки
 // обирає сценарій та передає роботу в репозиторій
 "use strict";
+function createAppError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
 
 class ProductService {
   constructor(productRepository) {
@@ -9,11 +14,11 @@ class ProductService {
   
   validateItem(item) {
     if (!item || typeof item !== "object") {
-      throw new Error("VALIDATION_ERROR: товар має бути об'єктом");
+       throw createAppError(400,"VALIDATION_ERROR: товар має бути об'єктом");
     } 
     
     if (typeof item.name !== "string" || item.name.trim() === "") {
-      throw new Error("VALIDATION_ERROR: назва товару обов'язкова");
+      throw createAppError(400, "VALIDATION_ERROR: назва товару обов'язкова");
     }
     const price = Number(item.price);
     if (
@@ -23,21 +28,21 @@ class ProductService {
       !Number.isFinite(price) ||
       price <= 0
     ) {
-      throw new Error("VALIDATION_ERROR: ціна має бути більшою за 0");
+      throw createAppError(400, "VALIDATION_ERROR: ціна має бути більшою за 0");
     }
     if (
       typeof item.stock_quantity !== "number" ||
       !Number.isInteger(item.stock_quantity) ||
       item.stock_quantity < 0
     ) {
-      throw new Error("VALIDATION_ERROR: залишок має бути цілим числом >= 0");
+      throw createAppError(400, "VALIDATION_ERROR: залишок має бути цілим числом >= 0");
     }
   }
 
   async createProducts(input) {
     const items = Array.isArray(input) ? input : [input];
     if (items.length === 0) {
-      throw new Error("VALIDATION_ERROR: список товарів порожній");
+      throw createAppError(400, "VALIDATION_ERROR: список товарів порожній");
     }
     for (const item of items) {
       this.validateItem(item);
@@ -51,11 +56,11 @@ async updateProduct(productId, patch = {}) {
       !Number.isInteger(productId) ||
       productId <= 0
     ) {
-      throw new Error("VALIDATION_ERROR: некоректний productId");
+      throw createAppError(400, "VALIDATION_ERROR: некоректний productId");
     }
 
     if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
-      throw new Error("VALIDATION_ERROR: дані для оновлення мають бути об'єктом");
+      throw createAppError(400, "VALIDATION_ERROR: дані для оновлення мають бути об'єктом");
     }
 
     const hasPrice = patch.price !== undefined;
@@ -64,15 +69,11 @@ async updateProduct(productId, patch = {}) {
     const hasDelta = patch.stockDelta !== undefined;
 
     if (!hasPrice && !hasStock && !hasDelta) {
-      throw new Error(
-        "VALIDATION_ERROR: потрібно передати price, stock_quantity або stockDelta"
-      );
+      throw createAppError(400, "VALIDATION_ERROR: потрібно передати price, stock_quantity або stockDelta");
     }
 
     if (hasStock && hasDelta) {
-      throw new Error(
-        "VALIDATION_ERROR: передайте або stock_quantity, або stockDelta, але не обидва"
-      );
+      throw createAppError(400, "VALIDATION_ERROR: передайте або stock_quantity, або stockDelta, але не обидва");
     }
 
     const repoPatch = {};
@@ -85,14 +86,14 @@ async updateProduct(productId, patch = {}) {
         !Number.isFinite(price) ||
         price <= 0
       ) {
-        throw new Error("VALIDATION_ERROR: ціна має бути більшою за 0");
+        throw createAppError(400, "VALIDATION_ERROR: ціна має бути більшою за 0");
       }
       repoPatch.price = price;
     }
 
     if (hasStock) {
       if (typeof rawStock !== "number" || !Number.isInteger(rawStock) || rawStock < 0) {
-        throw new Error("VALIDATION_ERROR: залишок має бути цілим числом >= 0");
+        throw createAppError(400, "VALIDATION_ERROR: залишок має бути цілим числом >= 0");
       }
       repoPatch.stockQuantity = rawStock;
     }
@@ -103,9 +104,7 @@ async updateProduct(productId, patch = {}) {
         !Number.isInteger(patch.stockDelta) ||
         patch.stockDelta === 0
       ) {
-        throw new Error(
-          "VALIDATION_ERROR: зміна залишку (stockDelta) має бути цілим ненульовим числом"
-        );
+        throw createAppError(400, "VALIDATION_ERROR: зміна залишку (stockDelta) має бути цілим ненульовим числом");
       }
       repoPatch.stockDelta = patch.stockDelta;
     }
@@ -115,7 +114,7 @@ async updateProduct(productId, patch = {}) {
 
   async searchProducts(query) {
     if (typeof query !== "string" || query.trim() === "") {
-      throw new Error("VALIDATION_ERROR: пошуковий запит не може бути порожнім");
+      throw createAppError(400, "VALIDATION_ERROR: пошуковий запит не може бути порожнім");
     }
 
     return this.repo.searchByQuery(query.trim());
@@ -123,7 +122,7 @@ async updateProduct(productId, patch = {}) {
 
   async getCatalog(options = {}) {
     if (options === null || typeof options !== "object" || Array.isArray(options)) {
-      throw new Error("VALIDATION_ERROR: параметри каталогу мають бути об'єктом");
+      throw createAppError(400, "VALIDATION_ERROR: параметри каталогу мають бути об'єктом");
     }
 
     const minPrice = options.minPrice ?? 0;
@@ -132,23 +131,23 @@ async updateProduct(productId, patch = {}) {
     const offset = options.offset ?? 0;
 
     if (typeof minPrice !== "number" || !Number.isFinite(minPrice) || minPrice < 0) {
-      throw new Error("VALIDATION_ERROR: minPrice має бути невід'ємним числом");
+      throw createAppError(400, "VALIDATION_ERROR: minPrice має бути невід'ємним числом");
     }
 
     if (typeof maxPrice !== "number" || !Number.isFinite(maxPrice) || maxPrice < 0) {
-      throw new Error("VALIDATION_ERROR: maxPrice має бути невід'ємним числом");
+      throw createAppError(400, "VALIDATION_ERROR: maxPrice має бути невід'ємним числом");
     }
 
     if (minPrice > maxPrice) {
-      throw new Error("VALIDATION_ERROR: minPrice не може бути більшим за maxPrice");
+      throw createAppError(400, "VALIDATION_ERROR: minPrice не може бути більшим за maxPrice");
     }
 
     if (!Number.isInteger(limit) || limit <= 0 || limit > 100) {
-      throw new Error("VALIDATION_ERROR: limit має бути цілим числом від 1 до 100");
+      throw createAppError(400, "VALIDATION_ERROR: limit має бути цілим числом від 1 до 100");
     }
 
     if (!Number.isInteger(offset) || offset < 0) {
-      throw new Error("VALIDATION_ERROR: offset має бути цілим числом >= 0");
+      throw createAppError(400, "VALIDATION_ERROR: offset має бути цілим числом >= 0");
     }
 
     return this.repo.findCatalog({
@@ -161,7 +160,7 @@ async updateProduct(productId, patch = {}) {
 
  async deleteProduct(productId) {
     if (!Number.isInteger(productId) || productId <= 0) {
-      throw new Error("VALIDATION_ERROR: некоректний productId");
+      throw createAppError(400, "VALIDATION_ERROR: некоректний productId");
     }
 
     return this.repo.db.transaction(async (trx) => {
@@ -172,7 +171,7 @@ async updateProduct(productId, patch = {}) {
       .first();
 
       if (!existing) {
-        throw new Error("NOT_FOUND: товар не знайдено");
+        throw createAppError(404, "NOT_FOUND: товар не знайдено");
       }
 
       const inOrders = await this.repo.hasOrders(productId, trx);
@@ -189,7 +188,7 @@ async updateProduct(productId, patch = {}) {
 
   async getTopProductsByRevenue(limit = 10) {
     if (!Number.isInteger(limit) || limit <= 0 || limit > 100) {
-      throw new Error("VALIDATION_ERROR: некоректний limit для аналітики");
+      throw createAppError(400, "VALIDATION_ERROR: некоректний limit для аналітики");
     }
 
     return this.repo.getTopProductsByRevenue(limit);

@@ -3,6 +3,7 @@
 const express = require("express");
 const customerRoutes = require("./routes/customerRoutes");
 const cartRoutes = require("./routes/cartRoutes");
+const productRoutes = require("./routes/productRoutes"); 
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
 function createApp() {
@@ -12,6 +13,7 @@ function createApp() {
 
   app.use("/api/customers", customerRoutes);
   app.use("/api", cartRoutes);
+  app.use("/api/products", productRoutes);
 
   app.use(notFound);
   app.use(errorHandler);
