@@ -2,18 +2,21 @@
 
 const express = require("express");
 const customerRoutes = require("./routes/customerRoutes");
+const cartRoutes = require("./routes/cartRoutes");
+const { notFound, errorHandler } = require("./middleware/errorHandler");
 
-const app = express();
+function createApp() {
+  const app = express();
 
-app.use(express.json());
+  app.use(express.json());
 
-app.use("/api/customers", customerRoutes);
+  app.use("/api/customers", customerRoutes);
+  app.use("/api", cartRoutes);
 
-app.use((err, req, res, next) => {
-  const status = err.status || 500;
-  res.status(status).json({
-    error: status === 500 ? "Внутрішня помилка сервера" : err.message,
-  });
-});
+  app.use(notFound);
+  app.use(errorHandler);
 
-module.exports = app;
+  return app;
+}
+
+module.exports = { createApp };

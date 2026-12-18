@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node src/index.js",
-    "test": "knex migrate:latest --env test && jest --runInBand"
+    "start": "node src/server.js",
+    "test": "knex migrate:latest --env test && jest --runInBand",
+    "serve": "node src/server.js"
   },
   "repository": {
     "type": "git",
