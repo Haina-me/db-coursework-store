@@ -107,20 +107,32 @@ db-coursework-store/
 │
 │
 ├── migrations/
-│   ├── .gitkeep
 │   ├── 001_initial_schema.sql
 │   ├── 002_seed_data.sql
 │   └── 003_add_indexes.sql
 │
 ├── src/
+│   ├── controllers/
+│   │   ├── cartController.js
+│   │   ├── customerController.js
+│   │   └── productController.js
+│   │
 │   ├── db/
 │   │   └── knex.js
+│   │
+│   ├── middleware/
+│   │   └── errorHandler.js
 │   │
 │   ├── repositories/
 │   │   ├── cartRepository.js
 │   │   ├── customerRepository.js
 │   │   ├── orderRepository.js
 │   │   └── productRepository.js
+│   │
+│   ├── routes/
+│   │   ├── cartRoutes.js
+│   │   ├── customerRoutes.js
+│   │   └── productRoutes.js
 │   │
 │   ├── services/
 │   │   ├── cartService.js
@@ -131,7 +143,9 @@ db-coursework-store/
 │   ├── utils/
 │   │   └── validators.js
 │   │
-│   └── index.js
+│   ├── app.js
+│   ├── index.js
+│   └── server.js
 │
 ├── test/
 │   ├── helpers/
@@ -158,7 +172,6 @@ db-coursework-store/
 │   │   └── globalSetup.js
 │   │
 │   └── unit/
-│       ├── .gitkeep
 │       ├── cartValidation.test.js
 │       └── validators.test.js
 │
