@@ -230,7 +230,14 @@ async function softDeleteCustomer(customerId) {
     if (!row || row.customer_updated === 0) {
       return null;
     }
-    return row;
+
+    return {
+      customer_id: cid,
+      deleted_at: row.deleted_at,
+      addresses_deactivated: row.addresses_updated,
+      payments_deactivated: row.payments_updated,
+      cart_items_removed: row.cart_items_deleted,
+    };
   });
 
   if (!summary) {
