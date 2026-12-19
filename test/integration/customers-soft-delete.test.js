@@ -64,11 +64,13 @@ describe("Софт деліт клієнта, адрес, карток та оч
       created.customer_id,
     );
 
-    expect(deletedSummary.customer_id).toBe(created.customer_id);
+    expect(deletedSummary).toMatchObject({
+      customer_id: created.customer_id,
+      addresses_deactivated: 1,
+      payments_deactivated: 1,
+      cart_items_removed: 1,
+    });
     expect(deletedSummary.deleted_at).toBeTruthy();
-    expect(deletedSummary.addresses_deactivated).toBe(1);
-    expect(deletedSummary.payments_deactivated).toBe(1);
-    expect(deletedSummary.cart_items_removed).toBe(1);
 
     const [customerRow] = await db("customer").where({
       customer_id: created.customer_id,
@@ -89,11 +91,12 @@ describe("Софт деліт клієнта, адрес, карток та оч
     expect(paymentRow.deleted_at).not.toBeNull();
     expect(paymentRow.is_default).toBe(false);
     expect(cartRows).toHaveLength(0);
-    expect(new Date(customerRow.deleted_at).getTime()).toBe(
-      new Date(addressRow.deleted_at).getTime(),
-    );
-    expect(new Date(customerRow.deleted_at).getTime()).toBe(
-      new Date(paymentRow.deleted_at).getTime(),
+
+    const customerDeletedMs = new Date(customerRow.deleted_at).getTime();
+    expect(new Date(addressRow.deleted_at).getTime()).toBe(customerDeletedMs);
+    expect(new Date(paymentRow.deleted_at).getTime()).toBe(customerDeletedMs);
+    expect(new Date(deletedSummary.deleted_at).getTime()).toBe(
+      customerDeletedMs,
     );
   });
 
