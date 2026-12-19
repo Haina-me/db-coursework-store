@@ -45,7 +45,6 @@ describe("Products HTTP API", () => {
     expect(ok.body.stock_quantity).toBe(1);
 
     const tooMuch = await request(app).patch(`/api/products/${id}`).send({ stockDelta: -4 });
-    console.log("DEBUG:", tooMuch.status, JSON.stringify(tooMuch.body));   // ← тимчасово
     expect(tooMuch.status).toBe(409);
   });
 
