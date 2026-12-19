@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const db = require("../db/knex");
 const customerRepository = require("../repositories/customerRepository");
 const {
   isValidEmail,
@@ -32,7 +33,7 @@ function hashPassword(plainPassword) {
 function parsePositiveInt(value, fieldName) {
   const num = Number(value);
   if (!Number.isInteger(num) || num <= 0) {
-    throw createAppError(400, `${fieldName} має бути додатнім цілим числом`);
+    throw createAppError(400, `${fieldName} має бути додатним цілим числом`);
   }
   return num;
 }
@@ -45,16 +46,16 @@ function validateCustomerInput({ name, email, password, phone }) {
   const plainPassword = typeof password === "string" ? password : "";
 
   if (cleanName.length < 2 || cleanName.length > 255) {
-    throw createAppError(400, "Ім'я має бути довжиною від 2 до 255 символів");
+    throw createAppError(400, "Ім'я має містити від 2 до 255 символів");
   }
   if (!isValidEmail(cleanEmail) || cleanEmail.length > 255) {
-    throw createAppError(400, "Невірний формат email");
+    throw createAppError(400, "Некоректний формат email");
   }
   if (plainPassword.length < 8) {
-    throw createAppError(400, "Пароль має бути не менше 8 символів");
+    throw createAppError(400, "Пароль має містити щонайменше 8 символів");
   }
   if (!PHONE_REGEX.test(cleanPhone) || cleanPhone.length > 20) {
-    throw createAppError(400, "Невірний формат номера телефону");
+    throw createAppError(400, "Некоректний формат номера телефону");
   }
 
   return {
@@ -125,10 +126,38 @@ async function registerCustomer(payload) {
   const address = normalizeOptionalAddress(payload && payload.address);
   const payment = normalizeOptionalPayment(payload && payload.payment);
 
-  const created = await customerRepository.registerCustomer({
-    ...base,
-    address,
-    payment,
+  const created = await db.transaction(async (trx) => {
+    const customerRes = await customerRepository.insertCustomer(base, trx);
+    const createdCustomer = customerRes.rows[0];
+    if (!createdCustomer) {
+      return null;
+    }
+
+    let createdAddress = null;
+    if (address) {
+      const addrRes = await customerRepository.insertDefaultAddress(
+        createdCustomer.customer_id,
+        address,
+        trx,
+      );
+      createdAddress = addrRes.rows[0] || null;
+    }
+
+    let createdPayment = null;
+    if (payment) {
+      const payRes = await customerRepository.insertDefaultPayment(
+        createdCustomer.customer_id,
+        payment,
+        trx,
+      );
+      createdPayment = payRes.rows[0] || null;
+    }
+
+    return {
+      ...createdCustomer,
+      address: createdAddress,
+      payment: createdPayment,
+    };
   });
 
   if (!created) {
@@ -142,10 +171,26 @@ async function setDefaultAddress(customerId, addressId) {
   const cid = parsePositiveInt(customerId, "customerId");
   const aid = parsePositiveInt(addressId, "addressId");
 
-  const updated = await customerRepository.setDefaultAddress(cid, aid);
+  const updated = await db.transaction(async (trx) => {
+    await customerRepository.lockActiveAddresses(cid, trx);
+    const targetRes = await customerRepository.findActiveAddress(cid, aid, trx);
+    if (!targetRes.rows[0]) {
+      return null;
+    }
+
+    await customerRepository.clearDefaultAddress(cid, trx);
+    const updatedRes = await customerRepository.setDefaultAddress(
+      cid,
+      aid,
+      trx,
+    );
+    return updatedRes.rows[0] || null;
+  });
+
   if (!updated) {
-    throw createAppError(404, "Активна адреса клієнта не знайдена");
+    throw createAppError(404, "Активну адресу клієнта не знайдено");
   }
+
   return updated;
 }
 
@@ -153,29 +198,61 @@ async function setDefaultPayment(customerId, paymentDataId) {
   const cid = parsePositiveInt(customerId, "customerId");
   const pid = parsePositiveInt(paymentDataId, "paymentDataId");
 
-  const updated = await customerRepository.setDefaultPayment(cid, pid);
+  const updated = await db.transaction(async (trx) => {
+    await customerRepository.lockActivePayments(cid, trx);
+    const targetRes = await customerRepository.findActivePayment(cid, pid, trx);
+    if (!targetRes.rows[0]) {
+      return null;
+    }
+
+    await customerRepository.clearDefaultPayment(cid, trx);
+    const updatedRes = await customerRepository.setDefaultPayment(
+      cid,
+      pid,
+      trx,
+    );
+    return updatedRes.rows[0] || null;
+  });
+
   if (!updated) {
     throw createAppError(404, "Активний метод оплати клієнта не знайдено");
   }
+
   return updated;
 }
 
 async function softDeleteCustomer(customerId) {
-  const validCustomerId = parsePositiveInt(customerId, "customerId");
-  const result = await customerRepository.softDeleteCustomer(validCustomerId);
+  const cid = parsePositiveInt(customerId, "customerId");
 
-  if (!result) {
+  const summary = await db.transaction(async (trx) => {
+    const res = await customerRepository.softDeleteCustomerSummary(cid, trx);
+    const row = res.rows[0];
+    if (!row || row.customer_updated === 0) {
+      return null;
+    }
+
+    return {
+      customer_id: cid,
+      deleted_at: row.deleted_at,
+      addresses_deactivated: row.addresses_updated,
+      payments_deactivated: row.payments_updated,
+      cart_items_removed: row.cart_items_deleted,
+    };
+  });
+
+  if (!summary) {
     throw createAppError(404, "Активного клієнта не знайдено");
   }
 
-  return result;
+  return summary;
 }
 
 async function getCustomerProfile(customerId) {
-  const validCustomerId = parsePositiveInt(customerId, "customerId");
-  const rows = await customerRepository.getCustomerProfile(validCustomerId);
+  const cid = parsePositiveInt(customerId, "customerId");
+  const res = await customerRepository.findActiveCustomerProfile(cid);
+  const rows = res.rows;
 
-  if (!rows || rows.length === 0) {
+  if (!rows.length) {
     throw createAppError(404, "Активного клієнта не знайдено");
   }
 
@@ -192,14 +269,13 @@ async function getCustomerProfile(customerId) {
         is_default: row.is_default_address,
       });
     }
-
     if (row.payment_data_id && !paymentsMap.has(row.payment_data_id)) {
       paymentsMap.set(row.payment_data_id, {
         payment_data_id: row.payment_data_id,
         card_type: row.card_type,
         card_mask: row.card_mask,
         expiration_date: row.expiration_date,
-        is_default: row.is_default_payment,
+        is_default: row.is_default_card,
       });
     }
   }
@@ -237,11 +313,13 @@ async function listActiveCustomers({
     throw createAppError(400, "Параметр offset має бути цілим числом >= 0");
   }
 
-  return customerRepository.listActiveCustomers({
+  const res = await customerRepository.findActiveCustomers({
     city: normalizedCity,
     limit: parsedLimit,
     offset: parsedOffset,
   });
+
+  return res.rows;
 }
 
 async function getProductRevenueByShipping({
@@ -265,7 +343,7 @@ async function getProductRevenueByShipping({
     throw createAppError(400, "Параметр minRevenue має бути числом >= 0");
   }
 
-  return customerRepository.getProductRevenueByShipping({
+  return customerRepository.findProductRevenueByShipping({
     shippingMethod: normalizedShippingMethod,
     minRevenue: parsedMinRevenue,
   });
